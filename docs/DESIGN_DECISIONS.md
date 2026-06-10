@@ -403,6 +403,11 @@ history stack (keep the ordered op list; reverse or replay) falls out of the mod
 bibliography (via CSL) survive the round trip. Text + citations only (figures/tables/
 equations out of scope, §7.6 — the export states this explicitly).
 
+**Export bibliography scope — DECIDED 2026-06-10:** the exported bibliography includes
+**every** reference parsed from the paper, cited or not — nothing the source PDF had is
+silently dropped. (The in-app rendered view remains cited-only per CSL semantics; uncited
+entries are flagged via `ParseReport` warnings.)
+
 Status: **Decided — detailed design in `SYSTEM_DESIGN.md` §4 (tool catalog, workflow,
 walkthroughs).**
 

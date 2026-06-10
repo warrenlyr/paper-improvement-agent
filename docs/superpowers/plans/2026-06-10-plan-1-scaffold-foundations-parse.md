@@ -1830,9 +1830,10 @@ as IEEE and APA.
   numbering — document in README known limitations.
 
 ### Tech-debt register for Plans 2–4
-1. **Uncited-reference bibliography policy** (decide before Plan 4 export): rendered
-   bibliography is cited-only (47/55 on bert); uncited entries surface as warnings.
-   Export must not silently drop entries the source PDF had.
+1. **Uncited-reference bibliography policy — DECIDED 2026-06-10 (Warren):** the export
+   includes EVERY reference parsed from the paper, cited or not — nothing the source PDF
+   had is dropped. The in-app rendered bibliography stays cited-only (CSL semantics);
+   uncited entries keep surfacing as ParseReport warnings. Implement in Plan 4 export.
 2. Resolve stage (Plan 2) should be allowed to correct GROBID author misparses
    (e.g. "Andrew M. Dai" → wrong family/given split renders "(Andrew et al., 2015)").
 3. ParseReport warning text for odd multi-cites is shown verbatim in the Plan 2 parse view —
