@@ -5,13 +5,20 @@ This is where TEI's imperfect fit to CSL-JSON is handled explicitly
 implemented in this module too — see _map_body.
 """
 
+import itertools
+
 from lxml import etree
 
 from app.ir.models import (
+    Block,
+    CitationNode,
     Document,
     DocumentMetadata,
+    InTextCitation,
     ParseReport,
     Reference,
+    Section,
+    TextRun,
 )
 
 TEI_NS = "http://www.tei-c.org/ns/1.0"
@@ -23,6 +30,14 @@ def map_tei_to_document(tei_xml: str, source_filename: str) -> Document:
     root = etree.fromstring(tei_xml.encode())
     references, biblid_to_refid = _map_references(root)
     sections, citations, warnings = _map_body(root, biblid_to_refid)
+    total_bibr = len(root.findall(".//tei:ref[@type='bibr']", NS))
+    marker_warnings = sum("no matching reference" in w for w in warnings)
+    unaccounted = total_bibr - len(citations) - marker_warnings
+    if unaccounted > 0:
+        warnings.append(
+            f"{unaccounted} in-text citation marker(s) occur outside the mapped body prose "
+            "(e.g. abstract or footnotes) and were not anchored"
+        )
     return Document(
         metadata=_map_metadata(root, source_filename),
         sections=sections,
@@ -88,14 +103,14 @@ def _map_references(root) -> tuple[list[Reference], dict[str, str]]:
 def _bibl_to_csl(bibl) -> tuple[dict, float]:
     csl: dict = {"type": "article-journal"}
 
-    a_title = bibl.find("tei:analytic/tei:title", NS)
-    m_title = bibl.find("tei:monogr/tei:title", NS)
-    if a_title is not None:
-        csl["title"] = _text(a_title)
-        if m_title is not None:
-            csl["container-title"] = _text(m_title)
-    elif m_title is not None:
-        csl["title"] = _text(m_title)
+    a_title = _text(bibl.find("tei:analytic/tei:title", NS))
+    m_title = _text(bibl.find("tei:monogr/tei:title", NS))
+    if a_title:
+        csl["title"] = a_title
+        if m_title:
+            csl["container-title"] = m_title
+    elif m_title:
+        csl["title"] = m_title
 
     authors = []
     for pers in bibl.findall(".//tei:author/tei:persName", NS):
@@ -138,5 +153,89 @@ def _raw_reference(bibl) -> str:
 
 
 def _map_body(root, biblid_to_refid):
-    """Implemented in Task 11. Returns (sections, citations, warnings)."""
-    return [], [], []
+    sections: list[Section] = []
+    citations: list[InTextCitation] = []
+    warnings: list[str] = []
+    counter = itertools.count()
+
+    body = root.find(".//tei:text/tei:body", NS)
+    if body is None:
+        return sections, citations, ["TEI has no body — no sections extracted"]
+
+    for si, div in enumerate(body.findall("tei:div", NS)):
+        sec_id = f"sec-{si}"
+        head = div.find("tei:head", NS)
+        blocks: list[Block] = []
+        for pi, p in enumerate(div.findall("tei:p", NS)):
+            block_id = f"{sec_id}/p-{pi}"
+            nodes = []
+            # With segmentSentences=1, paragraphs contain <s> sentence elements;
+            # fall back to the paragraph itself (context = whole paragraph).
+            units = p.findall("tei:s", NS) or [p]
+            for i, unit in enumerate(units):
+                if i > 0:
+                    nodes.append(TextRun(text=" "))
+                context = _text(unit)
+                nodes.extend(
+                    _inline_nodes(
+                        unit, context, block_id, biblid_to_refid, citations, counter, warnings
+                    )
+                )
+            blocks.append(Block(id=block_id, content=_merge_text_runs(nodes)))
+        if blocks or head is not None:
+            sections.append(Section(id=sec_id, heading=_text(head), level=1, blocks=blocks))
+
+    return sections, citations, warnings
+
+
+def _inline_nodes(el, context, block_id, biblid_to_refid, citations, counter, warnings):
+    nodes = []
+    if el.text:
+        nodes.append(TextRun(text=el.text))
+    for child in el:
+        tag = etree.QName(child).localname
+        if tag == "ref" and child.get("type") == "bibr":
+            target_attr = (child.get("target") or "").strip()
+            # Handle multiple targets (e.g. "#b1 #b2")
+            raw_targets = target_attr.split()
+            ref_ids = []
+            for t in raw_targets:
+                rid = biblid_to_refid.get(t.lstrip("#"))
+                if rid is not None:
+                    ref_ids.append(rid)
+            ref_ids = list(dict.fromkeys(ref_ids))  # dedup repeated targets, keep order
+            label = "".join(child.itertext())
+            if ref_ids:
+                cit_id = f"cit-{next(counter)}"
+                citations.append(
+                    InTextCitation(
+                        id=cit_id,
+                        reference_ids=ref_ids,
+                        block_id=block_id,
+                        context_sentence=context,
+                    )
+                )
+                nodes.append(CitationNode(citation_id=cit_id))
+            else:
+                warnings.append(
+                    f"in-text marker '{label}' in {block_id} has no matching reference entry"
+                )
+                nodes.append(TextRun(text=label))
+        else:
+            # formulas, emphasis, non-bibliographic refs: flatten to text (text-only scope)
+            flattened = "".join(child.itertext())
+            if flattened:
+                nodes.append(TextRun(text=flattened))
+        if child.tail:
+            nodes.append(TextRun(text=child.tail))
+    return nodes
+
+
+def _merge_text_runs(nodes):
+    merged = []
+    for node in nodes:
+        if merged and isinstance(node, TextRun) and isinstance(merged[-1], TextRun):
+            merged[-1] = TextRun(text=merged[-1].text + node.text)
+        else:
+            merged.append(node)
+    return [n for n in merged if not (isinstance(n, TextRun) and n.text == "")]

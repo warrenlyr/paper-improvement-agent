@@ -40,3 +40,19 @@ def test_reference_with_no_fields_is_unparseable():
     [ref] = doc.references
     assert ref.parse_status == "unparseable"
     assert ref.raw_string == "mystery reference 1999"
+
+
+EMPTY_TITLE_BIBL = """<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><back><div><listBibl>
+<biblStruct xml:id="b0"><analytic><title/><author><persName>
+<forename type="first">Jimmy</forename><surname>Ba</surname></persName></author></analytic>
+<monogr><title/><imprint><date type="published" when="2016"/></imprint></monogr>
+<note type="raw_reference">J. Ba. Layer normalization. 2016.</note></biblStruct>
+</listBibl></div></back></text></TEI>"""
+
+
+def test_empty_title_element_is_not_a_title():
+    doc = map_tei_to_document(EMPTY_TITLE_BIBL, "x.pdf")
+    [ref] = doc.references
+    assert "title" not in ref.csl
+    assert ref.parse_status == "parsed"  # author + year still present
+    assert ref.parse_confidence < 1.0
