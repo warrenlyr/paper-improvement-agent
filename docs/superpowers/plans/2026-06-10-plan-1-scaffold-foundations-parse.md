@@ -1809,3 +1809,38 @@ git commit -m "feat: parse pipeline — PDF to IR with honest ParseReport"
 - Rendering the same IR as IEEE vs APA produces correctly numbered / author-year labels purely via citeproc.
 
 **Next:** write Plan 2 (spec Phases 3–4: resolve + WorkCache, store, API, upload/parse-view UI) grounded in the real fixture data this plan produced.
+
+---
+
+## Plan 1 outcome (2026-06-10) — COMPLETE
+
+All 13 tasks implemented, each spec- and quality-reviewed; final whole-system review passed.
+Suite: 40 passed (incl. live-GROBID integration test on a real arXiv PDF). Frontend builds.
+Both recorded fixtures map to consistent IR (0 validator violations) and render via citeproc
+as IEEE and APA.
+
+### Beyond-plan improvements landed during review loops
+- `render_document` refuses inconsistent IR (`InconsistentDocumentError`) — validate-before-render.
+- GROBID 204 ("no extractable content") handled with a distinct message + test.
+- Multi-target markers (`target="#b1 #b2"`) supported with order-preserving dedup.
+- Empty `<title/>` no longer counts as a title (was inflating parse_confidence).
+- Marker-count reconciliation: bibr markers outside mapped body prose (abstract/footnotes)
+  surface as a ParseReport warning — anchor-or-warning invariant holds (59/59, 93/93).
+- citeproc-py 0.9.3 IEEE bug (cite() returns ''): fallback builds "[n]" from citeproc's own
+  numbering — document in README known limitations.
+
+### Tech-debt register for Plans 2–4
+1. **Uncited-reference bibliography policy** (decide before Plan 4 export): rendered
+   bibliography is cited-only (47/55 on bert); uncited entries surface as warnings.
+   Export must not silently drop entries the source PDF had.
+2. Resolve stage (Plan 2) should be allowed to correct GROBID author misparses
+   (e.g. "Andrew M. Dai" → wrong family/given split renders "(Andrew et al., 2015)").
+3. ParseReport warning text for odd multi-cites is shown verbatim in the Plan 2 parse view —
+   consider light message cleanup there.
+4. Integration test could also skip when arXiv (not just GROBID) is unreachable.
+5. Validator: duplicate block ids silently dedupe; "more than one place" message lacks
+   block ids — revisit when the Plan 4 citation guard consumes the validator.
+6. `Settings.env_file` is cwd-relative (fine for `cd backend` workflows); anchor it
+   absolutely when Plan 4 dockerizes.
+7. `httpx2` dev dep is load-bearing despite zero imports (starlette.testclient auto-detects
+   it) — commented in pyproject so it doesn't get "cleaned up".

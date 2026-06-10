@@ -19,7 +19,7 @@ dev = [
     "pytest>=8.2",
     "pytest-asyncio>=0.23",
     "respx>=0.21",
-    "httpx2>=2.3",
+    "httpx2>=2.3",  # not imported by us: starlette.testclient auto-detects it (httpx is deprecated there)
     "ruff>=0.4",
 ]
 
