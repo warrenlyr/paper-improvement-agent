@@ -1,0 +1,38 @@
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt><title level="a" type="main">A Tiny Paper</title></titleStmt>
+      <sourceDesc><biblStruct>
+        <analytic>
+          <author><persName><forename type="first">Ada</forename><surname>Lovelace</surname></persName></author>
+        </analytic>
+        <idno type="DOI">10.1234/tiny</idno>
+      </biblStruct></sourceDesc>
+    </fileDesc>
+    <profileDesc><abstract><div><p><s>We study tiny things.</s></p></div></abstract></profileDesc>
+  </teiHeader>
+  <text>
+    <body>
+      <div><head n="1">Introduction</head>
+        <p><s>Prior work exists <ref type="bibr" target="#b0">[1]</ref>.</s><s>We extend it.</s></p>
+      </div>
+    </body>
+    <back>
+      <div type="references">
+        <listBibl>
+          <biblStruct xml:id="b0">
+            <analytic>
+              <title level="a" type="main">Prior Work</title>
+              <author><persName><forename type="first">Grace</forename><surname>Hopper</surname></persName></author>
+            </analytic>
+            <monogr>
+              <title level="j">Journal of Things</title>
+              <imprint><date type="published" when="2019"/><biblScope unit="volume">7</biblScope><biblScope unit="page" from="1" to="10"/></imprint>
+            </monogr>
+            <note type="raw_reference">G. Hopper. Prior Work. Journal of Things, 7:1-10, 2019.</note>
+          </biblStruct>
+        </listBibl>
+      </div>
+    </back>
+  </text>
+</TEI>
