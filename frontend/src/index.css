@@ -45,3 +45,4 @@ button {
 .badge.bad { background: #fde0e0; color: #8a1010; }
 .badge.muted { background: #eee; color: #666; }
 .bibliography { list-style: none; padding-left: 0; }
+.warning-link { color: #0b5cad; }

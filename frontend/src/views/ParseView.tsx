@@ -1,5 +1,42 @@
 import type { PaperVM, ReferenceVM } from '../api/types'
 
+const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
+
+function WarningText({
+  text,
+  refById,
+}: {
+  text: string
+  refById: Map<string, ReferenceVM>
+}) {
+  const parts = text.split(/(\bref-\d+\b|\bsec-\d+\/p-\d+\b)/g)
+  return (
+    <>
+      {parts.map((part, i) => {
+        const ref = refById.get(part)
+        if (ref) {
+          const label = ref.title
+            ? `${truncate(ref.title, 60)}${ref.year ? ` (${ref.year})` : ''}`
+            : part
+          return (
+            <a key={i} className="warning-link" href={`#${part}`}>
+              {label}
+            </a>
+          )
+        }
+        if (/^sec-\d+\/p-\d+$/.test(part)) {
+          return (
+            <a key={i} className="warning-link" href={`#${part}`}>
+              {part}
+            </a>
+          )
+        }
+        return <span key={i}>{part}</span>
+      })}
+    </>
+  )
+}
+
 interface Props {
   paper: PaperVM
   style: string
@@ -43,7 +80,7 @@ export function ParseView({ paper, style, onStyleChange, onReset }: Props) {
         <section key={section.id}>
           <h2>{section.heading || '(untitled section)'}</h2>
           {section.blocks.map((block) => (
-            <p key={block.id}>
+            <p key={block.id} id={block.id}>
               {block.runs.map((run, i) =>
                 run.kind === 'text' ? (
                   <span key={i}>{run.text}</span>
@@ -86,6 +123,7 @@ export function ParseView({ paper, style, onStyleChange, onReset }: Props) {
 
 function ReportPanel({ paper }: { paper: PaperVM }) {
   const r = paper.parse_report
+  const refById = new Map(paper.references.map((r) => [r.id, r]))
   return (
     <aside className="report">
       <h2>Parse report</h2>
@@ -99,7 +137,7 @@ function ReportPanel({ paper }: { paper: PaperVM }) {
           <summary>Suspected missed citations ({r.suspected_missing.length})</summary>
           <ul>
             {r.suspected_missing.map((s, i) => (
-              <li key={i}>{s}</li>
+              <li key={i}><WarningText text={s} refById={refById} /></li>
             ))}
           </ul>
         </details>
@@ -109,7 +147,7 @@ function ReportPanel({ paper }: { paper: PaperVM }) {
           <summary>Warnings ({r.warnings.length})</summary>
           <ul>
             {r.warnings.map((w, i) => (
-              <li key={i}>{w}</li>
+              <li key={i}><WarningText text={w} refById={refById} /></li>
             ))}
           </ul>
         </details>
