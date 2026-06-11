@@ -1,6 +1,6 @@
 import pytest
 
-from app.ir.models import CitationNode, InTextCitation, TextRun
+from app.ir.models import CitationNode, InTextCitation, Reference, TextRun
 from app.references.render import InconsistentDocumentError, render_document
 from tests.helpers import make_document, make_reference
 
@@ -82,3 +82,28 @@ def test_rendering_inconsistent_document_raises():
 def test_ieee_bibliography_entry_has_space_after_number():
     view = render_document(make_document(), "ieee")
     assert view.bibliography[0].startswith("[1] ")
+
+
+def test_titleless_csl_renders_raw_string_not_fragment():
+    """GROBID sometimes parses a software ref ("TensorFlow, Available online: …")
+    as a bare author with no title. Rendering that CSL yields garbage like
+    ". Tensorflow, ." — the raw string must be used instead."""
+    doc = make_document()
+    doc.references.append(
+        Reference(
+            id="ref-1",
+            raw_string="TensorFlow, Available online: https://www.tensorflow.org.",
+            csl={"type": "article-journal",
+                 "author": [{"family": "Tensorflow", "given": ""}]},
+            parse_confidence=0.33,
+            parse_status="parsed",
+        )
+    )
+    doc.citations.append(
+        InTextCitation(id="cit-1", reference_ids=["ref-1"],
+                       block_id="sec-0/p-0", context_sentence="x")
+    )
+    doc.sections[0].blocks[0].content.append(CitationNode(citation_id="cit-1"))
+    view = render_document(doc, "ieee")
+    assert any(doc.references[1].raw_string in entry for entry in view.bibliography)
+    assert not any(". Tensorflow, ." in entry for entry in view.bibliography)

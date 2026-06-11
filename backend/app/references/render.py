@@ -49,8 +49,15 @@ def render_document(doc: Document, style_name: str) -> RenderedView:
 
     csl_items = []
     for ref in doc.references:
-        # Unparseable refs still render (raw string as title) — nothing is dropped silently.
-        item = dict(ref.csl) if ref.parse_status == "parsed" else {"title": ref.raw_string}
+        # A parsed-but-title-less CSL item (e.g. GROBID read "TensorFlow" as a
+        # bare author) renders as a fabricated-looking fragment. Fall back to
+        # the raw string — the same honest path unparseable refs take. Other
+        # CSL fields are dropped — citeproc renders garbage without a title
+        # regardless.
+        if ref.parse_status == "parsed" and ref.csl.get("title"):
+            item = dict(ref.csl)
+        else:
+            item = {"title": ref.raw_string}
         item["id"] = ref.id
         item.setdefault("type", "article-journal")
         csl_items.append(item)
