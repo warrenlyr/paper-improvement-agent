@@ -111,8 +111,13 @@ def _apply_insert_text(doc: Document, op: EditOp) -> None:
 
 def _apply_rewrite_block(doc: Document, op: EditOp) -> None:
     block = _find_block(doc, op.block_id)
+    block_cits = {n.citation_id for n in block.content if n.kind == "citation"}
     block.content = list(op.new_content or [])
-    removed = {cid for cid, fate in op.anchor_map.items() if fate == AnchorFate.REMOVED}
+    removed = {
+        cid
+        for cid, fate in op.anchor_map.items()
+        if fate == AnchorFate.REMOVED and cid in block_cits
+    }
     doc.citations = [c for c in doc.citations if c.id not in removed]
 
 
@@ -120,9 +125,12 @@ def _apply_remove_block(doc: Document, op: EditOp) -> None:
     for section in doc.sections:
         for i, block in enumerate(section.blocks):
             if block.id == op.block_id:
+                block_cits = {n.citation_id for n in block.content if n.kind == "citation"}
                 section.blocks.pop(i)
                 removed = {
-                    cid for cid, fate in op.anchor_map.items() if fate == AnchorFate.REMOVED
+                    cid
+                    for cid, fate in op.anchor_map.items()
+                    if fate == AnchorFate.REMOVED and cid in block_cits
                 }
                 doc.citations = [c for c in doc.citations if c.id not in removed]
                 return
