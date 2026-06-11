@@ -2217,3 +2217,26 @@ server {
 - Spec coverage: 6.1 (EditOps + builders — builders live in the pipelines/appliers; propose_* naming folded into `run_command`/`apply_ops`) ✓ 6.2 (crown-jewel guard suite: silent drop, detachment, fabricated source, declared removal, valid splice) ✓ 6.3 (apply at approval; two-commit caveat documented + registered) ✓ 6.4 (classify_intent router + fixed pipelines + bounded retry ≤2 then honest warning) ✓ 6.5 (command endpoint + diff VM + approve/reject) ✓ 6.6 (command box, prose+citation diff, approve/reject) ✓ 7.1 (LaTeX export, every-reference decision, structural tests, no compile dependency) ✓ 7.2 (download button) ✓ 7.3 (compose + README + demo checklist) ✓.
 - Type consistency: `EditOp`/`AnchorFate` (Task 1) used by apply (2), validator (3), pipelines (5), store (6), API (7); `CommandSteps` (4) consumed by (5) and built in (7) via `command_steps`; `CommandStatus` strings mirrored in TS (8); `SUPPORTED_STYLES` reused in export API (10).
 - Known scope cuts (stretch, only if time remains after Task 12): LLM parse-repair, completeness second opinion, style auto-detect — per spec Phase 8.
+
+---
+
+## Outcome (2026-06-11)
+
+All 12 tasks landed on `main` (708b3d6 … 3b636d8). Backend suite: **174 passed**, ruff clean; frontend builds clean; `docker compose up --build` brings up grobid + backend + frontend (verified: `GET http://localhost:5173/api/health` → ok through nginx).
+
+**Live e2e through the compose stack (attention.pdf, real Claude + OpenAlex/S2 keys):**
+- Command "make the introduction shorter" → classified `shorten`, scoped to Introduction, **4 paragraphs proposed in 18s, 0 warnings, citation sets identical** (guard validated every block).
+- Approve → applied; intro re-rendered shortened with all citation labels `[1]…[12]` intact and renumbering untouched.
+- Export → `attention.tex` attachment: 58 `\cite` markers, **40 `\bibitem` = all 40 references (cited + uncited per the 2026-06-10 decision)**, honest scope note in the header.
+- Adversarial review of the citation guard tried 8 attack constructions (cross-block anchor_map abuse, two-op remove/re-include, duplicate nodes, anchor.block_id staleness, invented tokens, empty-ops mutation…) — all blocked; appliers additionally hardened to scope REMOVED declarations to the target block.
+
+## Tech-debt register
+
+1. **Approve = two sequential SQLite commits** (save IR, flip command status) — single-transaction apply is a prod hardening item (also in README).
+2. **An older PROPOSED command can be approved after a newer one** — re-validation against the current IR keeps it safe; UX-wise consider invalidating superseded proposals.
+3. **Diff labels render with style="ieee" hardcoded** in the command job — cosmetic only.
+4. **citeproc-py renders APA bibliographies in citation order** (upstream; documented in README).
+5. **Panels don't resume server-side running jobs on page reload** (command + review both) — consistent pattern, low impact for the demo.
+6. Carried from Plan 3: sequential claim extraction; uncited-path assess cache; `stats.supported` per (claim, ref); nondeterministic finding order.
+
+Stretch items (Phase 8: LLM parse-repair, completeness second opinion, style auto-detect) remain unimplemented by design — time-boxed out.
