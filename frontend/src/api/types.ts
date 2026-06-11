@@ -63,4 +63,6 @@ export interface PaperResponse {
   status: PaperStatus
   error?: string | null
   paper?: PaperVM | null
+  progress_done?: number | null
+  progress_total?: number | null
 }

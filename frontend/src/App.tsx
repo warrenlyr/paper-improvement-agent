@@ -68,11 +68,26 @@ export default function App() {
             <button onClick={() => setPaperId(null)}>Start over</button>
           </>
         ) : (
-          <p className="status">
-            {response?.status === 'resolving'
-              ? 'Resolving references against OpenAlex / Semantic Scholar…'
-              : 'Parsing PDF with GROBID…'}
-          </p>
+          <div className="status">
+            {response?.status === 'resolving' ? (
+              <>
+                <p>
+                  Resolving references against OpenAlex / Semantic Scholar…
+                  {response.progress_total ? (
+                    <strong>
+                      {' '}{response.progress_done ?? 0}/{response.progress_total}
+                    </strong>
+                  ) : null}
+                </p>
+                <progress
+                  value={response.progress_done ?? 0}
+                  max={response.progress_total || 1}
+                />
+              </>
+            ) : (
+              <p>Parsing PDF with GROBID…</p>
+            )}
+          </div>
         )}
       </main>
     )
