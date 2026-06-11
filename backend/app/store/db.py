@@ -30,6 +30,15 @@ CREATE TABLE IF NOT EXISTS resolution_cache (
     match_confidence REAL,
     checked_at       TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS claim_verification_cache (
+    claim_fingerprint TEXT NOT NULL,
+    external_id       TEXT NOT NULL,
+    verdict           TEXT NOT NULL,
+    evidence          TEXT,
+    model             TEXT,
+    checked_at        TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (claim_fingerprint, external_id)
+);
 """
 
 
