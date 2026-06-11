@@ -7,7 +7,7 @@ Scholar, and edit the paper with natural-language commands — citations kept in
 System design: [`docs/SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md) ·
 Decision log: [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md)
 
-**Status:** all four stages working (Plans 1–4 complete): parse → resolve → peer review → NL editing + LaTeX export.
+**Status:** all five stages working (Plans 1–5 complete): parse → resolve → peer review → NL editing + LaTeX export.
 
 ## Quickstart (Docker — recommended)
 
@@ -38,8 +38,13 @@ cd frontend && npm install && npm run dev                          # terminal 2
 
 1. Upload a research-paper PDF — parse view + parse report appear automatically.
 2. Click **Run Peer Review** — findings grounded in OpenAlex/Semantic Scholar load per section.
-3. Type a natural-language command, e.g. *"make the introduction shorter"* — a diff preview appears.
-4. Review the diff and click **Approve** to apply the edit.
+3. Type a natural-language command, e.g. *"make the introduction shorter"* — proposed changes
+   appear **inline in the paper** beside the original paragraphs, with per-paragraph **Accept /
+   Skip** toggles and a sticky action bar at the bottom of the page. The abstract is addressable
+   like any other section (e.g. *"rewrite the abstract to be more concise"*). Commands that
+   can't be matched to any section heading in the paper change nothing and explain why.
+4. Toggle each paragraph proposal individually, then click **Apply accepted** — only the
+   accepted paragraphs are written back; skipped ones are discarded with the command.
 5. Click **Export LaTeX** to download the revised paper.
 
 ## Known limitations (current build)
@@ -56,6 +61,7 @@ cd frontend && npm install && npm run dev                          # terminal 2
 - Exported author-year in-text marks render as numbers via `thebibliography` (stated visual-fidelity limitation).
 - citeproc-py renders bibliographies in citation order even for APA (upstream limitation; alphabetical APA ordering is not applied).
 - Approving an edit uses two sequential SQLite commits (save IR, flip command status) — single-transaction apply is a production hardening item.
+- Skipped proposal paragraphs are discarded with the command (no second round on the remainder).
 
 ## AI use
 
