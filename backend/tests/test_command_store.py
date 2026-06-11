@@ -1,5 +1,5 @@
 from app.edit.models import EditOp, EditOpType
-from app.store.commands import CommandRecord, CommandStatus, CommandStore
+from app.store.commands import CommandStatus, CommandStore
 from app.store.db import connect
 
 
