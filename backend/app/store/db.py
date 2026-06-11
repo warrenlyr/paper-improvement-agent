@@ -30,6 +30,16 @@ CREATE TABLE IF NOT EXISTS resolution_cache (
     match_confidence REAL,
     checked_at       TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS reviews (
+    id             TEXT PRIMARY KEY,
+    paper_id       TEXT NOT NULL,
+    status         TEXT NOT NULL,
+    error          TEXT,
+    result         TEXT,
+    progress_done  INTEGER,
+    progress_total INTEGER,
+    created_at     TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS claim_verification_cache (
     claim_fingerprint TEXT NOT NULL,
     external_id       TEXT NOT NULL,

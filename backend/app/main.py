@@ -2,18 +2,22 @@ import logging
 
 from fastapi import FastAPI
 
+from app.agent.claude import ClaudeClient
 from app.api.papers import router as papers_router
+from app.api.review import router as review_router
 from app.config import Settings
 from app.external.openalex import OpenAlexClient
 from app.external.semantic_scholar import SemanticScholarClient
+from app.store.claim_cache import ClaimVerificationCache
 from app.store.db import connect
 from app.store.papers import PaperStore
 from app.store.resolution_cache import ResolutionCache
+from app.store.reviews import ReviewStore
 from app.store.work_cache import WorkCache
 
 
 def create_app(
-    settings: Settings | None = None, *, openalex=None, s2=None
+    settings: Settings | None = None, *, openalex=None, s2=None, claude=None
 ) -> FastAPI:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s — %(message)s"
@@ -28,12 +32,21 @@ def create_app(
     app.state.resolution_cache = ResolutionCache(conn)
     app.state.openalex = openalex or OpenAlexClient(settings.openalex_api_key)
     app.state.s2 = s2 or SemanticScholarClient(settings.semantic_scholar_api_key)
+    app.state.claim_cache = ClaimVerificationCache(conn)
+    app.state.reviews = ReviewStore(conn)
+    if claude is not None:
+        app.state.claude = claude
+    elif settings.anthropic_api_key:
+        app.state.claude = ClaudeClient(settings.anthropic_api_key, settings.anthropic_model)
+    else:
+        app.state.claude = None  # review endpoint 503s honestly
 
     @app.get("/api/health")
     def health() -> dict:
         return {"status": "ok"}
 
     app.include_router(papers_router)
+    app.include_router(review_router)
     return app
 
 
