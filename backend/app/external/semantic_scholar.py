@@ -67,6 +67,21 @@ class SemanticScholarClient:
         )
         return [_to_work(item) for item in data.get("data", [])]
 
+    async def fetch_by_id(self, external_id: str) -> Work | None:
+        try:
+            data = await get_json(
+                self._client,
+                f"{self._base_url}/paper/{external_id}",
+                limiter=self._limiter,
+                params={"fields": FIELDS},
+                headers=self._headers(),
+            )
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 404:
+                return None
+            raise
+        return _to_work(data)
+
     async def fetch_by_doi(self, doi: str) -> Work | None:
         try:
             data = await get_json(
