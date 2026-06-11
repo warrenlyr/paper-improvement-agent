@@ -107,6 +107,7 @@ export default function App() {
       {response.paper && (
         <ParseView
           paper={response.paper}
+          paperId={paperId}
           style={style}
           onStyleChange={setStyle}
           onReset={() => setPaperId(null)}

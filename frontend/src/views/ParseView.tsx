@@ -1,4 +1,5 @@
 import type { PaperVM, ReferenceVM } from '../api/types'
+import { ReviewPanel } from './ReviewPanel'
 
 const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
 
@@ -39,6 +40,7 @@ function WarningText({
 
 interface Props {
   paper: PaperVM
+  paperId: string
   style: string
   onStyleChange: (style: string) => void
   onReset: () => void
@@ -46,7 +48,7 @@ interface Props {
 
 const STYLES = ['ieee', 'apa', 'vancouver']
 
-export function ParseView({ paper, style, onStyleChange, onReset }: Props) {
+export function ParseView({ paper, paperId, style, onStyleChange, onReset }: Props) {
   return (
     <div className="parse-view">
       <header>
@@ -68,6 +70,8 @@ export function ParseView({ paper, style, onStyleChange, onReset }: Props) {
       </header>
 
       <ReportPanel paper={paper} />
+
+      <ReviewPanel paperId={paperId} />
 
       {paper.abstract && (
         <section>

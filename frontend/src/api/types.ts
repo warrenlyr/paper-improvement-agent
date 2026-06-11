@@ -66,3 +66,53 @@ export interface PaperResponse {
   progress_done?: number | null
   progress_total?: number | null
 }
+
+export type ReviewStatus = 'running' | 'done' | 'failed'
+
+export type FindingType =
+  | 'missing_work'
+  | 'uncited_claim'
+  | 'weak_support'
+  | 'unsupported'
+  | 'unverifiable'
+
+export interface WorkVM {
+  external_id: string
+  source: 'openalex' | 'semantic_scholar'
+  title: string
+  authors: string[]
+  year?: number | null
+  url?: string | null
+  abstract?: string | null
+  method: 'keyword' | 'relevance' | 'embedding'
+}
+
+export interface FindingVM {
+  type: FindingType
+  claim_text: string
+  block_id?: string | null
+  message: string
+  source?: WorkVM | null
+  confidence?: number | null
+}
+
+export interface ReviewStatsVM {
+  claims_total: number
+  cited_claims: number
+  uncited_claims: number
+  supported: number
+}
+
+export interface ReviewResultVM {
+  findings: FindingVM[]
+  stats: ReviewStatsVM
+}
+
+export interface ReviewResponse {
+  id: string
+  status: ReviewStatus
+  error?: string | null
+  result?: ReviewResultVM | null
+  progress_done?: number | null
+  progress_total?: number | null
+}
