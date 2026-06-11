@@ -141,6 +141,15 @@ def _bibl_to_csl(bibl) -> tuple[dict, float]:
     if doi is not None and _text(doi):
         csl["DOI"] = _text(doi)
 
+    ptr = bibl.find(".//tei:ptr", NS)
+    url = (ptr.get("target") or "").strip() if ptr is not None else ""
+    if url:
+        csl["URL"] = url
+        if all(k not in csl for k in ("DOI", "container-title", "volume", "page")):
+            # URL with no DOI/venue/locator = software or web page; "webpage"
+            # makes citation styles render the URL instead of an empty journal slot.
+            csl["type"] = "webpage"
+
     confidence = sum(k in csl for k in ("title", "author", "issued")) / 3
     return csl, confidence
 

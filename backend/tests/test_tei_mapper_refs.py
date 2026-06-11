@@ -56,3 +56,69 @@ def test_empty_title_element_is_not_a_title():
     assert "title" not in ref.csl
     assert ref.parse_status == "parsed"  # author + year still present
     assert ref.parse_confidence < 1.0
+
+
+URL_REF_TEI = """<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <text><body/><back><div><listBibl>
+    <biblStruct xml:id="b0">
+      <monogr>
+        <title level="m">TensorFlow</title>
+        <ptr target="https://www.tensorflow.org"/>
+        <imprint/>
+      </monogr>
+    </biblStruct>
+  </listBibl></div></back></text>
+</TEI>"""
+
+
+def test_url_extracted_and_webpage_typed():
+    doc = map_tei_to_document(URL_REF_TEI, "x.pdf")
+    [ref] = doc.references
+    assert ref.csl["URL"] == "https://www.tensorflow.org"
+    # URL-only source (no DOI, no container) is a web resource, not a journal article
+    assert ref.csl["type"] == "webpage"
+
+
+URL_AND_DOI_TEI = """<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <text><body/><back><div><listBibl>
+    <biblStruct xml:id="b0">
+      <monogr>
+        <title level="m">TensorFlow</title>
+        <ptr target="https://www.tensorflow.org"/>
+        <idno type="DOI">10.1000/x</idno>
+        <imprint/>
+      </monogr>
+    </biblStruct>
+  </listBibl></div></back></text>
+</TEI>"""
+
+
+def test_url_with_doi_keeps_journal_type():
+    doc = map_tei_to_document(URL_AND_DOI_TEI, "x.pdf")
+    [ref] = doc.references
+    assert ref.csl["URL"] == "https://www.tensorflow.org"
+    # a DOI signals a formal publication, so don't re-type as webpage
+    assert ref.csl["type"] == "article-journal"
+
+
+URL_AND_PAGES_TEI = """<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <text><body/><back><div><listBibl>
+    <biblStruct xml:id="b0">
+      <monogr>
+        <title level="m">TensorFlow</title>
+        <ptr target="https://www.tensorflow.org"/>
+        <imprint>
+          <biblScope unit="page" from="1" to="9"/>
+        </imprint>
+      </monogr>
+    </biblStruct>
+  </listBibl></div></back></text>
+</TEI>"""
+
+
+def test_url_with_page_locator_keeps_journal_type():
+    doc = map_tei_to_document(URL_AND_PAGES_TEI, "x.pdf")
+    [ref] = doc.references
+    assert ref.csl["URL"] == "https://www.tensorflow.org"
+    # a page range signals a formal publication, so don't re-type as webpage
+    assert ref.csl["type"] == "article-journal"
