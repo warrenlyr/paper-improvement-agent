@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     )
 
     anthropic_api_key: str = ""
+    anthropic_model: str = "claude-sonnet-4-6"
     openalex_api_key: str = ""
     semantic_scholar_api_key: str = ""
     grobid_url: str = "http://localhost:8070"

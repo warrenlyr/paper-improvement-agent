@@ -13,6 +13,7 @@ dependencies = [
     "citeproc-py>=0.8",
     "citeproc-py-styles>=0.1.3",
     "python-multipart>=0.0.9",
+    "anthropic>=0.109.1",
 ]
 
 [dependency-groups]
