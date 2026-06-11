@@ -72,6 +72,13 @@ def test_unknown_paper_returns_404(tmp_path):
     assert _client(tmp_path).get("/api/papers/nope").status_code == 404
 
 
+def test_get_paper_rejects_unknown_style(tmp_path):
+    # paper id irrelevant — style guard must fire before the store lookup
+    resp = _client(tmp_path).get("/api/papers/nonexistent?style=bogus")
+    assert resp.status_code == 400
+    assert "bogus" in resp.json()["detail"]
+
+
 @respx.mock
 def test_style_query_switches_rendering(tmp_path):
     respx.post("http://grobid.test/api/processFulltextDocument").mock(

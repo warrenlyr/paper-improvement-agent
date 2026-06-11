@@ -9,6 +9,7 @@ from app.api.viewmodel import PaperVM, build_view
 from app.external.resolve import resolve_references
 from app.parser.grobid import GrobidError
 from app.parser.pipeline import parse_pdf
+from app.references.render import SUPPORTED_STYLES
 from app.store.papers import PaperStatus
 
 router = APIRouter(prefix="/api/papers", tags=["papers"])
@@ -42,6 +43,11 @@ async def upload_paper(
 
 @router.get("/{paper_id}", response_model=PaperResponse)
 async def get_paper(paper_id: str, request: Request, style: str = "ieee") -> PaperResponse:
+    if style not in SUPPORTED_STYLES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"unsupported style {style!r}; supported: {', '.join(SUPPORTED_STYLES)}",
+        )
     state = request.app.state
     record = state.papers.get(paper_id)
     if record is None:

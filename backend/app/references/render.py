@@ -21,6 +21,10 @@ from pydantic import BaseModel
 from app.ir.models import Document
 from app.ir.validate import validate_document
 
+# The styles the product offers. citeproc-py-styles ships thousands, but only
+# these are exercised by tests and the UI picker; anything else 400s honestly.
+SUPPORTED_STYLES = ("ieee", "apa", "vancouver")
+
 
 class RenderedView(BaseModel):
     labels: dict[str, str]  # anchor id -> in-text label, e.g. "[1]" or "(Hopper, 2019)"
