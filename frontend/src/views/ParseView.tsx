@@ -1,7 +1,10 @@
 import type { PaperVM, ReferenceVM } from '../api/types'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useCommand } from '../hooks/useCommand'
 import { CommandPanel } from './CommandPanel'
+import { ProposalBar } from './ProposalBar'
+import { ProposedBlock } from './ProposedBlock'
 import { ReviewPanel } from './ReviewPanel'
 
 const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
@@ -47,8 +50,16 @@ interface Props {
 }
 
 export function ParseView({ paper, paperId, onApplied }: Props) {
+  const { cmd, error, busy, selected, propose, toggle, decide } = useCommand(paperId, onApplied)
+  const proposal = cmd?.status === 'proposed' ? cmd : null
+  const diffByBlock = new Map((proposal?.diff ?? []).map((d) => [d.block_id, d] as const))
+
   return (
-    <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div
+      className={`mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px] ${
+        proposal ? 'pb-24' : ''
+      }`}
+    >
       <article className="space-y-8 rounded-xl border bg-background p-6 shadow-sm sm:p-8">
         <header className="space-y-2">
           <h1 className="text-2xl font-semibold leading-snug">{paper.title}</h1>
@@ -67,24 +78,38 @@ export function ParseView({ paper, paperId, onApplied }: Props) {
             <h2 className="text-lg font-semibold">
               {section.heading || '(untitled section)'}
             </h2>
-            {section.blocks.map((block) => (
-              <p key={block.id} id={block.id} className="leading-7">
-                {block.runs.map((run, i) =>
-                  run.kind === 'text' ? (
-                    <span key={i}>{run.text}</span>
-                  ) : (
-                    <a
-                      key={i}
-                      className="font-medium text-primary"
-                      href={`#${run.reference_ids?.[0] ?? ''}`}
-                      title={run.reference_ids?.join(', ')}
-                    >
-                      {run.label}
-                    </a>
-                  ),
-                )}
-              </p>
-            ))}
+            {section.blocks.map((block) => {
+              const d = diffByBlock.get(block.id)
+              if (d) {
+                return (
+                  <ProposedBlock
+                    key={block.id}
+                    diff={d}
+                    accepted={selected.has(block.id)}
+                    busy={busy}
+                    onToggle={() => toggle(block.id)}
+                  />
+                )
+              }
+              return (
+                <p key={block.id} id={block.id} className="leading-7">
+                  {block.runs.map((run, i) =>
+                    run.kind === 'text' ? (
+                      <span key={i}>{run.text}</span>
+                    ) : (
+                      <a
+                        key={i}
+                        className="font-medium text-primary"
+                        href={`#${run.reference_ids?.[0] ?? ''}`}
+                        title={run.reference_ids?.join(', ')}
+                      >
+                        {run.label}
+                      </a>
+                    ),
+                  )}
+                </p>
+              )
+            })}
           </section>
         ))}
 
@@ -109,11 +134,22 @@ export function ParseView({ paper, paperId, onApplied }: Props) {
         </section>
       </article>
 
-      <aside className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
+      <aside className={`space-y-4 lg:sticky lg:top-20 lg:self-start lg:overflow-y-auto ${
+        proposal ? 'lg:max-h-[calc(100vh-12rem)]' : 'lg:max-h-[calc(100vh-6rem)]'
+      }`}>
         <ReportPanel paper={paper} />
-        <CommandPanel paperId={paperId} onApplied={onApplied} />
+        <CommandPanel cmd={cmd} busy={busy} error={error} onPropose={propose} />
         <ReviewPanel paperId={paperId} />
       </aside>
+      {proposal && (
+        <ProposalBar
+          total={proposal.diff.length}
+          selectedCount={proposal.diff.filter((d) => selected.has(d.block_id)).length}
+          busy={busy}
+          onApply={() => decide('approve')}
+          onReject={() => decide('reject')}
+        />
+      )}
     </div>
   )
 }

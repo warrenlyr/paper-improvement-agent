@@ -49,10 +49,19 @@ export async function getCommand(paperId: string): Promise<CommandResponse> {
 }
 
 export async function resolveCommand(
-  paperId: string, commandId: string, action: 'approve' | 'reject',
+  paperId: string,
+  commandId: string,
+  action: 'approve' | 'reject',
+  blockIds?: string[],
 ): Promise<CommandResponse> {
   const resp = await fetch(`/api/papers/${paperId}/command/${commandId}/${action}`, {
     method: 'POST',
+    ...(action === 'approve' && blockIds
+      ? {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ block_ids: blockIds }),
+        }
+      : {}),
   })
   if (!resp.ok) {
     const detail = await resp.json().then((b) => b.detail).catch(() => resp.status)

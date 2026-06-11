@@ -1,138 +1,91 @@
-import { useEffect, useRef, useState } from 'react'
-import { getCommand, requestCommand, resolveCommand } from '../api/client'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import {
+  Card, CardContent, CardDescription, CardHeader, CardTitle,
+} from '@/components/ui/card'
+import { Textarea } from '@/components/ui/textarea'
 import type { CommandResponse } from '../api/types'
 
-const POLL_MS = 2000
-
 export function CommandPanel({
-  paperId,
-  onApplied,
+  cmd,
+  busy,
+  error,
+  onPropose,
 }: {
-  paperId: string
-  onApplied: () => void
+  cmd: CommandResponse | null
+  busy: boolean
+  error: string | null
+  onPropose: (text: string) => void
 }) {
   const [text, setText] = useState('')
-  const [cmd, setCmd] = useState<CommandResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const timerRef = useRef<number | undefined>(undefined)
-
-  useEffect(() => {
-    if (cmd?.status !== 'running') return
-    let cancelled = false
-    const tick = async () => {
-      try {
-        const resp = await getCommand(paperId)
-        if (cancelled) return
-        setCmd(resp)
-        if (resp.status === 'running') timerRef.current = window.setTimeout(tick, POLL_MS)
-      } catch (err) {
-        if (!cancelled) setError(String(err))
-      }
-    }
-    timerRef.current = window.setTimeout(tick, POLL_MS)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timerRef.current)
-    }
-  }, [paperId, cmd?.status])
-
-  const run = async () => {
-    if (!text.trim()) return
-    setError(null)
-    setBusy(true)
-    try {
-      setCmd(await requestCommand(paperId, text.trim()))
-      setText('')
-    } catch (err) {
-      setError(String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const decide = async (action: 'approve' | 'reject') => {
-    if (!cmd) return
-    setBusy(true)
-    setError(null)
-    try {
-      const resp = await resolveCommand(paperId, cmd.id, action)
-      setCmd(resp)
-      if (resp.status === 'applied') onApplied()
-    } catch (err) {
-      setError(String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const running = cmd?.status === 'running'
 
   return (
-    <section className="command-panel">
-      <h2>Edit with a command</h2>
-      <p className="hint">
-        e.g. “make the introduction shorter” or “add citations to the methods section”.
-        Edits never break citations — every change passes the citation guard first.
-      </p>
-      <textarea
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        rows={2}
-        placeholder="Describe the edit…"
-        disabled={busy || cmd?.status === 'running'}
-      />
-      <button onClick={run} disabled={busy || !text.trim() || cmd?.status === 'running'}>
-        {cmd?.status === 'running' ? 'Working…' : 'Propose edit'}
-      </button>
-      {error && <p className="error">{error}</p>}
-      {cmd?.status === 'running' && <p>Drafting and validating the change…</p>}
-      {cmd?.status === 'failed' && <p className="error">Command failed: {cmd.error}</p>}
-      {cmd?.status === 'applied' && <p className="applied-note">✓ Change applied.</p>}
-      {cmd?.status === 'rejected' && <p className="hint">Change rejected — nothing was modified.</p>}
-      {cmd?.status === 'proposed' && (
-        <div className="proposal">
-          <p className="hint">
-            Proposed change ({cmd.intent ?? 'edit'}) — {cmd.diff.length} paragraph
-            {cmd.diff.length === 1 ? '' : 's'} affected. Nothing is applied until you approve.
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Edit with a command</CardTitle>
+        <CardDescription>
+          e.g. "make the introduction shorter" or "add citations to the methods section".
+          Edits never break citations — every change passes the citation guard first.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={2}
+          placeholder="Describe the edit…"
+          disabled={busy || running}
+        />
+        <Button
+          className="w-full"
+          onClick={() => {
+            onPropose(text.trim())
+            setText('')
+          }}
+          disabled={busy || !text.trim() || running}
+        >
+          {running ? 'Working…' : 'Propose edit'}
+        </Button>
+        {error && <p className="text-destructive">{error}</p>}
+        {running && <p className="text-muted-foreground">Drafting and validating the change…</p>}
+        {cmd?.status === 'failed' && (
+          <p className="text-destructive">Command failed: {cmd.error}</p>
+        )}
+        {cmd?.status === 'applied' && (
+          <p className="font-medium text-green-700">
+            ✓ Applied
+            {cmd.applied_block_ids
+              ? ` — ${cmd.applied_block_ids.length} paragraph${
+                  cmd.applied_block_ids.length === 1 ? '' : 's'
+                }`
+              : ''}
+            .
           </p>
-          {cmd.warnings.length > 0 && (
-            <ul className="warnings">
-              {cmd.warnings.map((w, i) => (
-                <li key={i} className="hint">{w}</li>
-              ))}
-            </ul>
-          )}
-          {cmd.diff.map((d) => (
-            <div key={d.block_id} className="block-diff">
-              <p className="diff-target">
-                <a className="warning-link" href={`#${d.block_id}`}>{d.block_id}</a>
-              </p>
-              {d.before_text && <p className="diff-before">{d.before_text}</p>}
-              <p className="diff-after">{d.after_text}</p>
-              {(d.citations_added.length > 0 || d.citations_removed.length > 0) && (
-                <p className="finding-meta">
-                  {d.citations_added.map((c, i) => (
-                    <span key={`a${i}`} className="badge ok">+ {c}</span>
-                  ))}{' '}
-                  {d.citations_removed.map((c, i) => (
-                    <span key={`r${i}`} className="badge bad">− {c}</span>
-                  ))}
-                </p>
-              )}
-            </div>
-          ))}
-          {cmd.diff.length === 0 && (
-            <p className="hint">No applicable changes were produced.</p>
-          )}
-          <div className="proposal-actions">
-            <button onClick={() => decide('approve')} disabled={busy || cmd.diff.length === 0}>
-              Approve & apply
-            </button>
-            <button className="secondary" onClick={() => decide('reject')} disabled={busy}>
-              Reject
-            </button>
+        )}
+        {cmd?.status === 'rejected' && (
+          <p className="text-muted-foreground">Change rejected — nothing was modified.</p>
+        )}
+        {cmd?.status === 'proposed' && (
+          <div className="space-y-2">
+            <p className="text-muted-foreground">
+              Proposed change ({cmd.intent ?? 'edit'}) — {cmd.diff.length} paragraph
+              {cmd.diff.length === 1 ? '' : 's'} affected. Review the highlighted paragraphs
+              in the paper and apply from the bar at the bottom.
+            </p>
+            {cmd.warnings.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+                {cmd.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            )}
+            {cmd.diff.length === 0 && (
+              <p className="text-muted-foreground">No applicable changes were produced.</p>
+            )}
           </div>
-        </div>
-      )}
-    </section>
+        )}
+      </CardContent>
+    </Card>
   )
 }

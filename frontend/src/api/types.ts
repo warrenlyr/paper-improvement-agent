@@ -135,4 +135,5 @@ export interface CommandResponse {
   error?: string | null
   diff: BlockDiffVM[]
   warnings: string[]
+  applied_block_ids?: string[] | null
 }
