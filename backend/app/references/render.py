@@ -6,6 +6,8 @@ citation renumbers automatically (SYSTEM_DESIGN §5.1). Citations are never
 formatted by hand — that is the CSL mandate.
 """
 
+import re
+
 from citeproc import (
     Citation,
     CitationItem,
@@ -75,7 +77,12 @@ def render_document(doc: Document, style_name: str) -> RenderedView:
         return "[" + ", ".join(numbers) + "]"
 
     labels = {anchor_id: _label(citation) for anchor_id, citation in per_anchor}
-    entries = [str(item) for item in bibliography.bibliography()]
+    # Display-only spacing fix: citeproc-py's plain formatter omits the space after
+    # a leading "[n]" (IEEE-style). The number itself is still citeproc's.
+    entries = [
+        re.sub(r"^(\[\d+\])(?=\S)", r"\1 ", str(item))
+        for item in bibliography.bibliography()
+    ]
     return RenderedView(labels=labels, bibliography=entries)
 
 

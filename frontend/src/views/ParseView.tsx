@@ -74,11 +74,11 @@ export function ParseView({ paper, style, onStyleChange, onReset }: Props) {
 
       <section>
         <h2>Bibliography ({paper.style.toUpperCase()}, cited entries)</h2>
-        <ol className="bibliography">
+        <ul className="bibliography">
           {paper.bibliography.map((entry, i) => (
             <li key={i}>{entry}</li>
           ))}
-        </ol>
+        </ul>
       </section>
     </div>
   )

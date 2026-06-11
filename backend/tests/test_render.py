@@ -77,3 +77,8 @@ def test_rendering_inconsistent_document_raises():
     doc.sections[0].blocks[0].content = [TextRun(text="All citations gone.")]
     with pytest.raises(InconsistentDocumentError):
         render_document(doc, "ieee")
+
+
+def test_ieee_bibliography_entry_has_space_after_number():
+    view = render_document(make_document(), "ieee")
+    assert view.bibliography[0].startswith("[1] ")
