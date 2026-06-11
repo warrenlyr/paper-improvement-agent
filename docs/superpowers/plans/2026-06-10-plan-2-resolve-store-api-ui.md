@@ -2299,3 +2299,39 @@ git commit -m "docs: dev quickstart for upload→parse→resolve flow"
 - WorkCache demonstrably absorbs repeat lookups (re-uploading the same paper hits cache for DOI lookups).
 
 **Next:** Plan 3 (peer review pipeline — Claude step contracts, claim extraction, verify/search fan-out, findings UI).
+
+---
+
+## Plan 2 outcome (2026-06-10) — COMPLETE
+
+All 13 tasks (0–12) implemented, two-stage reviewed, final whole-plan review passed.
+Suite: 84 passed (no network in unit tests). Frontend builds clean with zero type drift
+vs the backend wire format (verified against live JSON). Real-paper e2e: attention.pdf
+upload → parsing → resolving → ready in ~35s with live keys; 36/40 references resolved
+to linkable OpenAlex records; 36 WorkCache rows persisted; unresolved/uncited surfaced
+honestly in the UI.
+
+### Beyond-plan improvements landed during review loops
+- Task 0 (user request): StrEnum for all status-like fields; wire format unchanged.
+- OpenAlex null-author crash fixed (real API shape) + no-key test.
+- Resolve: per-ref error isolation, empty date-parts guard, DOI URL-prefix normalization.
+- PaperStore: rowcount guards — writes to unknown ids raise instead of silently no-op.
+- View model: shared `_csl_year` guard (regression of the resolve fix caught in review).
+- App shell: upload busy-state actually wired; poll failure shows an error + Start over
+  instead of a silent forever-spinner.
+- python-multipart dependency (UploadFile hard requirement the plan missed).
+
+### Tech-debt register for Plan 3+ (new items; Plan 1 list still stands)
+1. **Style param returns 500** on unknown style (`GET /api/papers/{id}?style=bogus`) —
+   validate against known styles → 422. First chore of Plan 3.
+2. **No logging** in the backend — background-task and per-ref failures are
+   undiagnosable; add basic logging setup in Plan 3 (review pipeline multiplies
+   failure modes).
+3. Per-ref resolve failure reason not surfaced (outage vs no-match identical);
+   consider a reason field on Resolution.
+4. Sequential resolve ~60s worst case on S2-heavy papers → asyncio.gather per ref
+   (RateLimiter already serializes per API); title-search results never check cache.
+5. Single shared sqlite connection on app.state — fine for single-event-loop async;
+   revisit if Plan 3 adds threads.
+6. external↔store package shape: resolve imports WorkCache while work_cache imports
+   Work — file-level acyclic but "external → ir only" is no longer strictly true.
