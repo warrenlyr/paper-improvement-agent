@@ -3,12 +3,14 @@ import logging
 from fastapi import FastAPI
 
 from app.agent.claude import ClaudeClient
+from app.api.commands import router as commands_router
 from app.api.papers import router as papers_router
 from app.api.review import router as review_router
 from app.config import Settings
 from app.external.openalex import OpenAlexClient
 from app.external.semantic_scholar import SemanticScholarClient
 from app.store.claim_cache import ClaimVerificationCache
+from app.store.commands import CommandStore
 from app.store.db import connect
 from app.store.papers import PaperStore
 from app.store.resolution_cache import ResolutionCache
@@ -34,6 +36,7 @@ def create_app(
     app.state.s2 = s2 or SemanticScholarClient(settings.semantic_scholar_api_key)
     app.state.claim_cache = ClaimVerificationCache(conn)
     app.state.reviews = ReviewStore(conn)
+    app.state.commands = CommandStore(conn)
     if claude is not None:
         app.state.claude = claude
     elif settings.anthropic_api_key:
@@ -47,6 +50,7 @@ def create_app(
 
     app.include_router(papers_router)
     app.include_router(review_router)
+    app.include_router(commands_router)
     return app
 
 
