@@ -80,6 +80,22 @@ def test_get_paper_rejects_unknown_style(tmp_path):
 
 
 @respx.mock
+def test_process_paper_logs_lifecycle(tmp_path, caplog):
+    import logging
+
+    respx.post("http://grobid.test/api/processFulltextDocument").mock(
+        return_value=Response(200, text=MINIMAL)
+    )
+    client = _client(tmp_path)
+    with caplog.at_level(logging.INFO, logger="app.api.papers"):
+        client.post(
+            "/api/papers", files={"file": ("tiny.pdf", b"%PDF-fake", "application/pdf")}
+        )
+    messages = " ".join(r.getMessage() for r in caplog.records)
+    assert "parse" in messages.lower()
+
+
+@respx.mock
 def test_style_query_switches_rendering(tmp_path):
     respx.post("http://grobid.test/api/processFulltextDocument").mock(
         return_value=Response(200, text=MINIMAL)

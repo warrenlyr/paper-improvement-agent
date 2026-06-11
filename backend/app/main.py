@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI
 
 from app.api.papers import router as papers_router
@@ -13,6 +15,9 @@ from app.store.work_cache import WorkCache
 def create_app(
     settings: Settings | None = None, *, openalex=None, s2=None
 ) -> FastAPI:
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s — %(message)s"
+    )
     settings = settings or Settings()
     app = FastAPI(title="Paper Improvement Agent")
 

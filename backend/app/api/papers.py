@@ -1,5 +1,6 @@
 """Papers API: upload -> background parse+resolve -> poll status -> view model."""
 
+import logging
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, UploadFile
@@ -11,6 +12,8 @@ from app.parser.grobid import GrobidError
 from app.parser.pipeline import parse_pdf
 from app.references.render import SUPPORTED_STYLES
 from app.store.papers import PaperStatus
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/papers", tags=["papers"])
 
@@ -69,13 +72,22 @@ async def get_paper(paper_id: str, request: Request, style: str = "ieee") -> Pap
 async def process_paper(paper_id: str, pdf_bytes: bytes, filename: str, state) -> None:
     papers = state.papers
     try:
+        logger.info("parse started paper=%s file=%s bytes=%d", paper_id, filename, len(pdf_bytes))
         doc = await parse_pdf(pdf_bytes, filename, state.settings)
+        logger.info(
+            "parse done paper=%s sections=%d refs=%d warnings=%d",
+            paper_id, len(doc.sections), len(doc.references), len(doc.parse_report.warnings),
+        )
         papers.save_ir(paper_id, doc)
         papers.set_status(paper_id, PaperStatus.RESOLVING)
         await resolve_references(doc, state.openalex, state.s2, state.work_cache, state.resolution_cache)
+        resolved = sum(1 for r in doc.references if r.resolution.status == "resolved")
+        logger.info("resolve done paper=%s resolved=%d/%d", paper_id, resolved, len(doc.references))
         papers.save_ir(paper_id, doc)
         papers.set_status(paper_id, PaperStatus.READY)
     except GrobidError as exc:
+        logger.exception("parse failed paper=%s", paper_id)
         papers.set_status(paper_id, PaperStatus.FAILED, error=str(exc))
     except Exception as exc:  # noqa: BLE001 — surfaced honestly, never stuck in "parsing"
+        logger.exception("processing failed paper=%s", paper_id)
         papers.set_status(paper_id, PaperStatus.FAILED, error=f"unexpected error: {exc}")
