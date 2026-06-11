@@ -70,3 +70,17 @@ def test_multi_reference_citation_renders_one_cite():
                                     resolution=Resolution(status=ResolutionStatus.UNRESOLVED)))
     tex = export_latex(doc, style="ieee")
     assert "\\cite{ref-1,ref-2}" in tex
+
+
+def test_abstract_section_exports_as_abstract_env():
+    doc = make_doc()
+    doc.sections.insert(
+        0,
+        Section(id="sec-abstract", heading="Abstract", blocks=[
+            Block(id="sec-abstract/p-0", content=[TextRun(text="We study things.")]),
+        ]),
+    )
+    tex = export_latex(doc, style="ieee")
+    assert "\\begin{abstract}" in tex
+    assert "We study things." in tex
+    assert "\\section{Abstract}" not in tex

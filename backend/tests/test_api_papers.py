@@ -47,8 +47,9 @@ def test_upload_process_and_view(tmp_path):
     assert paper["title"] == "A Tiny Paper"
     assert paper["references"][0]["resolution"]["status"] == "unresolved"  # fakes find nothing
     assert paper["bibliography"]
+    # sections[0] is sec-abstract; sections[1] is the Intro which has citations
     citation_runs = [
-        r for b in paper["sections"][0]["blocks"] for r in b["runs"] if r["kind"] == "citation"
+        r for b in paper["sections"][1]["blocks"] for r in b["runs"] if r["kind"] == "citation"
     ]
     assert citation_runs and citation_runs[0]["label"]
 
@@ -119,6 +120,7 @@ def test_style_query_switches_rendering(tmp_path):
         "/api/papers", files={"file": ("tiny.pdf", b"%PDF", "application/pdf")}
     ).json()["id"]
     paper = client.get(f"/api/papers/{paper_id}?style=apa").json()["paper"]
-    runs = [r for b in paper["sections"][0]["blocks"] for r in b["runs"]]
+    # sections[0] is sec-abstract; sections[1] is the Intro which has citations
+    runs = [r for b in paper["sections"][1]["blocks"] for r in b["runs"]]
     citation_run = next(r for r in runs if r["kind"] == "citation")
     assert "Hopper" in citation_run["label"]

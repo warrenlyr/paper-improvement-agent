@@ -11,7 +11,7 @@ function WarningText({
   text: string
   refById: Map<string, ReferenceVM>
 }) {
-  const parts = text.split(/(\bref-\d+\b|\bsec-\d+\/p-\d+\b)/g)
+  const parts = text.split(/(\bref-\d+\b|\bsec-[\w-]+\/p-\d+\b)/g)
   return (
     <>
       {parts.map((part, i) => {
@@ -26,7 +26,7 @@ function WarningText({
             </a>
           )
         }
-        if (/^sec-\d+\/p-\d+$/.test(part)) {
+        if (/^sec-[\w-]+\/p-\d+$/.test(part)) {
           return (
             <a key={i} className="warning-link" href={`#${part}`}>
               {part}

@@ -104,7 +104,13 @@ def build_view(doc: Document, style: str) -> PaperVM:
     return PaperVM(
         title=doc.metadata.title,
         authors=doc.metadata.authors,
-        abstract=doc.metadata.abstract,
+        # sec-abstract renders in the body; blank the metadata copy so the
+        # frontend doesn't show the abstract twice.
+        abstract=(
+            ""
+            if any(s.id == "sec-abstract" for s in doc.sections)
+            else doc.metadata.abstract
+        ),
         style=style,
         sections=sections,
         references=references,

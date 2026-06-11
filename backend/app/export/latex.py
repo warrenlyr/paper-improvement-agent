@@ -57,6 +57,8 @@ def _bibliography_for_all_refs(doc: Document, style: str) -> tuple[list[str], li
 
     Uncited refs get synthetic anchors in a trailing scratch block (never
     exported as prose), so citeproc emits one consistently-ordered bibliography.
+    sec-abstract is first in document order, so a citation added to the abstract
+    becomes anchor #1 and renumbers the bibliography (first-occurrence ordering).
     """
     cited = {rid for c in doc.citations for rid in c.reference_ids}
     scratch = doc.model_copy(deep=True)
@@ -88,8 +90,21 @@ def _bibliography_for_all_refs(doc: Document, style: str) -> tuple[list[str], li
     return order, entries
 
 
+def _block_line(block: Block, anchors: dict[str, InTextCitation]) -> str:
+    parts = []
+    for node in block.content:
+        if node.kind == "text":
+            parts.append(_escape(node.text))
+        else:
+            anchor = anchors.get(node.citation_id)
+            keys = ",".join(anchor.reference_ids) if anchor else ""
+            parts.append(f"\\cite{{{keys}}}")
+    return "".join(parts)
+
+
 def export_latex(doc: Document, style: str = "ieee") -> str:
     anchors = {c.id: c for c in doc.citations}
+    abstract_section = next((s for s in doc.sections if s.id == "sec-abstract"), None)
     lines = [
         HEADER_NOTE,
         "\\documentclass{article}",
@@ -98,20 +113,19 @@ def export_latex(doc: Document, style: str = "ieee") -> str:
         "\\begin{document}",
         "\\maketitle",
     ]
-    if doc.metadata.abstract:
+    if abstract_section is not None:
+        lines.append("\\begin{abstract}")
+        for block in abstract_section.blocks:
+            lines.append(_block_line(block, anchors))
+        lines.append("\\end{abstract}")
+    elif doc.metadata.abstract:
         lines += ["\\begin{abstract}", _escape(doc.metadata.abstract), "\\end{abstract}"]
     for section in doc.sections:
+        if section.id == "sec-abstract":  # exported above as the abstract env
+            continue
         lines.append(f"\\section{{{_escape(section.heading)}}}")
         for block in section.blocks:
-            parts = []
-            for node in block.content:
-                if node.kind == "text":
-                    parts.append(_escape(node.text))
-                else:
-                    anchor = anchors.get(node.citation_id)
-                    keys = ",".join(anchor.reference_ids) if anchor else ""
-                    parts.append(f"\\cite{{{keys}}}")
-            lines.append("".join(parts))
+            lines.append(_block_line(block, anchors))
             lines.append("")
     order, entries = _bibliography_for_all_refs(doc, style)
     lines.append(f"\\begin{{thebibliography}}{{{len(order)}}}")

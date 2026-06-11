@@ -28,8 +28,26 @@ XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
 
 def map_tei_to_document(tei_xml: str, source_filename: str) -> Document:
     root = etree.fromstring(tei_xml.encode())
+    metadata = _map_metadata(root, source_filename)
     references, biblid_to_refid = _map_references(root)
     sections, citations, warnings = _map_body(root, biblid_to_refid)
+    if metadata.abstract:
+        # The abstract ships as a real leading section so commands/review/diff
+        # can target it uniformly. metadata.abstract stays as the parse-time
+        # snapshot; the view model and export read the section when present.
+        sections.insert(
+            0,
+            Section(
+                id="sec-abstract",
+                heading="Abstract",
+                blocks=[
+                    Block(
+                        id="sec-abstract/p-0",
+                        content=[TextRun(text=metadata.abstract)],
+                    )
+                ],
+            ),
+        )
     total_bibr = len(root.findall(".//tei:ref[@type='bibr']", NS))
     marker_warnings = sum("no matching reference" in w for w in warnings)
     unaccounted = total_bibr - len(citations) - marker_warnings
@@ -39,7 +57,7 @@ def map_tei_to_document(tei_xml: str, source_filename: str) -> Document:
             "(e.g. abstract or footnotes) and were not anchored"
         )
     return Document(
-        metadata=_map_metadata(root, source_filename),
+        metadata=metadata,
         sections=sections,
         references=references,
         citations=citations,
