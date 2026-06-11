@@ -2,14 +2,16 @@ import { useEffect, useState } from 'react'
 import { getPaper, uploadPaper } from './api/client'
 import type { PaperResponse } from './api/types'
 import { UploadView } from './views/UploadView'
+import { ParseView } from './views/ParseView'
 
 const POLL_MS = 1500
 
 export default function App() {
   const [paperId, setPaperId] = useState<string | null>(null)
-  const [style] = useState('ieee') // Task 11 adds the style picker (setStyle)
+  const [style, setStyle] = useState('ieee')
   const [response, setResponse] = useState<PaperResponse | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
 
   // poll while processing; refetch on style change when ready
   useEffect(() => {
@@ -36,19 +38,22 @@ export default function App() {
 
   const handleUpload = async (file: File) => {
     setUploadError(null)
+    setUploading(true)
     try {
       const { id } = await uploadPaper(file)
       setPaperId(id)
       setResponse(null)
     } catch (err) {
       setUploadError(String(err))
+    } finally {
+      setUploading(false)
     }
   }
 
   if (!paperId) {
     return (
       <main>
-        <UploadView onUpload={handleUpload} busy={false} />
+        <UploadView onUpload={handleUpload} busy={uploading} />
         {uploadError && <p className="error">{uploadError}</p>}
       </main>
     )
@@ -57,11 +62,18 @@ export default function App() {
   if (!response || response.status === 'parsing' || response.status === 'resolving') {
     return (
       <main>
-        <p className="status">
-          {response?.status === 'resolving'
-            ? 'Resolving references against OpenAlex / Semantic Scholar…'
-            : 'Parsing PDF with GROBID…'}
-        </p>
+        {uploadError ? (
+          <>
+            <p className="error">Lost contact with the server: {uploadError}</p>
+            <button onClick={() => setPaperId(null)}>Start over</button>
+          </>
+        ) : (
+          <p className="status">
+            {response?.status === 'resolving'
+              ? 'Resolving references against OpenAlex / Semantic Scholar…'
+              : 'Parsing PDF with GROBID…'}
+          </p>
+        )}
       </main>
     )
   }
@@ -75,11 +87,16 @@ export default function App() {
     )
   }
 
-  // Task 11 replaces this placeholder with <ParseView/>
   return (
     <main>
-      <pre>{response.paper?.title}</pre>
-      <button onClick={() => setPaperId(null)}>Upload another</button>
+      {response.paper && (
+        <ParseView
+          paper={response.paper}
+          style={style}
+          onStyleChange={setStyle}
+          onReset={() => setPaperId(null)}
+        />
+      )}
     </main>
   )
 }
