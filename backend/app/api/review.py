@@ -41,6 +41,9 @@ async def request_review(
             status_code=503,
             detail="ANTHROPIC_API_KEY is not configured; review is unavailable",
         )
+    existing = state.reviews.latest(paper_id)
+    if existing is not None and existing.status == ReviewStatus.RUNNING:
+        raise HTTPException(status_code=409, detail="a review is already running for this paper")
     review_id = uuid.uuid4().hex
     state.reviews.create(review_id, paper_id)
     background.add_task(run_review, review_id, paper_id, state)

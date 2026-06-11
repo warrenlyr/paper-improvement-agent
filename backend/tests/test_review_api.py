@@ -129,3 +129,13 @@ def test_get_without_review_is_404(tmp_path, simple_doc):
     client, app = make_client(tmp_path, claude=FakeClaude())
     seed_ready_paper(app, simple_doc)
     assert client.get("/api/papers/p1/review").status_code == 404
+
+
+def test_post_while_running_is_409(tmp_path, simple_doc):
+    client, app = make_client(tmp_path, claude=FakeClaude())
+    seed_ready_paper(app, simple_doc)
+    # seed a running review directly — TestClient would have completed a POSTed one
+    app.state.reviews.create("r-running", "p1")
+    resp = client.post("/api/papers/p1/review")
+    assert resp.status_code == 409
+    assert "already running" in resp.json()["detail"]
