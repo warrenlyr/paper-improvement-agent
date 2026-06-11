@@ -7,10 +7,20 @@ Scholar, and edit the paper with natural-language commands — citations kept in
 System design: [`docs/SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md) ·
 Decision log: [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md)
 
-**Status:** parse → resolve → **peer review** working (Plans 1–3). NL editing and
-LaTeX export (Plan 4) in progress.
+**Status:** all four stages working (Plans 1–4 complete): parse → resolve → peer review → NL editing + LaTeX export.
 
-## Quickstart (dev)
+## Quickstart (Docker — recommended)
+
+Prereqs: Docker.
+
+```bash
+cp .env.example .env.local   # fill in real keys first — compose reads it
+docker compose up --build    # grobid + backend + frontend
+```
+
+Open http://localhost:5173 and upload a research-paper PDF (arXiv papers work well).
+
+## Dev (native)
 
 Prereqs: Docker, [uv](https://docs.astral.sh/uv/), Node 20+.
 
@@ -21,10 +31,16 @@ cd backend && uv sync && uv run uvicorn app.main:app --port 8000   # terminal 1
 cd frontend && npm install && npm run dev                          # terminal 2
 ```
 
-Open http://localhost:5173 and upload a research-paper PDF (arXiv papers work well).
-
 - Tests: `cd backend && uv run pytest` (the GROBID integration test auto-skips if the container is down)
 - CLI parse (no UI): `cd backend && PYTHONPATH=. uv run python scripts/parse_pdf.py paper.pdf`
+
+## Demo flow
+
+1. Upload a research-paper PDF — parse view + parse report appear automatically.
+2. Click **Run Peer Review** — findings grounded in OpenAlex/Semantic Scholar load per section.
+3. Type a natural-language command, e.g. *"make the introduction shorter"* — a diff preview appears.
+4. Review the diff and click **Approve** to apply the edit.
+5. Click **Export LaTeX** to download the revised paper.
 
 ## Known limitations (current build)
 
@@ -37,3 +53,10 @@ Open http://localhost:5173 and upload a research-paper PDF (arXiv papers work we
 - Uploads are unbounded and not MIME-checked; non-PDFs simply fail parsing with an honest error.
 - Review verdicts are abstract-only — sources without abstracts surface as `unverifiable` rather than being guessed at.
 - Source search uses keyword/relevance APIs (the `method` tag on each finding says which); no embedding search.
+- Exported author-year in-text marks render as numbers via `thebibliography` (stated visual-fidelity limitation).
+- citeproc-py renders bibliographies in citation order even for APA (upstream limitation; alphabetical APA ordering is not applied).
+- Approving an edit uses two sequential SQLite commits (save IR, flip command status) — single-transaction apply is a production hardening item.
+
+## AI use
+
+Built with Claude Code under human design review.
