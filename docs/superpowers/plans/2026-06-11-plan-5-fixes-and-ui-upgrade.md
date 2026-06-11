@@ -1814,3 +1814,32 @@ git commit -m "docs: README demo flow + limitations for Plan 5 features"
 - **Coverage:** issue 1 → Tasks 3+4; issue 2 (proposal UX incl. sticky bar + per-block) → Tasks 5+8; issue 3 (shadcn/Tailwind) → Tasks 6+7; issue 4 (export) → Tasks 1+2. ✓
 - **Type consistency:** `IntentClassification.scope` (Task 4) matches the test usage; `applied_block_ids` flows store → record → response → TS type → CommandPanel; `useCommand` return shape matches ParseView destructuring; `ProposedBlock`/`ProposalBar` props match call sites. ✓
 - **Known risk:** `npx shadcn init/add` flags can drift across releases — the plan states the intended answers so the implementer can run interactively if `-y` misbehaves. Tailwind preflight makes the app unstyled between Tasks 6 and 7; both tasks are sequential and each still builds.
+
+---
+
+## Outcome (2026-06-11)
+
+All 9 tasks executed subagent-driven (fresh implementer + spec review + code-quality review per task; every review issue fixed and amended before moving on). Final integration review: ✅ READY.
+
+**Commits:** `4d53673..6f54ee1` (9 commits on main). **Gates:** 188 backend tests, ruff clean, frontend build + lint clean.
+
+**Live e2e (Voulodimos 2018 PDF through the compose stack, nginx :5173):**
+- Upload → ready in ~32s; 19 sections, 114 refs, 109 resolved; `sections[0].id == "sec-abstract"`, `paper.abstract == ""` (blanked).
+- "rewrite the abstract to be more concise" → 1 diff entry, `sec-abstract/p-0` only (~9s) — the original mis-targeting bug is fixed.
+- "make the methodology section punchier" (no such heading) → zero edits + honest warning ("Couldn't match the command…").
+- "make the introduction shorter" → 3 diff entries; partial approve of `["sec-0/p-1","sec-0/p-2"]` → `applied_block_ids` matches, `sec-0/p-0` untouched, approved blocks changed.
+- Export: `\bibitem{ref-4} "TensorFlow, Available online: https://www.tensorflow.org.".` (raw-string fallback); garbage `". Tensorflow, ."` gone; `\begin{abstract}` present, `\section{Abstract}` absent.
+
+**Notable review catches during execution:** scope="section"+null heading would still have widened to whole-paper (guarded + regression test); subset validation failure was FAILING the command (now leaves PROPOSED); INSERT_TEXT ops (block_id=None) could poison the unknown-ids check and applied_block_ids (guarded); webpage re-typing would have mislabeled monogr-only conference papers with page/volume (guard widened); doubled Card paddings from a stale shadcn preset assumption; sticky rail overlapped the proposal bar.
+
+## Tech-debt register (Plan 5)
+
+- `_block_line` in `app/export/latex.py` emits `\cite{}` if an anchor lookup ever misses — unreachable in guarded flows (validate_change blocks orphan CitationNodes) but a silent-invalid-LaTeX path if invariants break.
+- Review pipeline now claim-extracts the abstract (`sec-abstract` is a normal section). Legitimate but potentially noisy (uncited-claim findings for summary prose); EXTRACT prompt has no abstract-specific guidance.
+- Citation added to the abstract becomes anchor #1 and renumbers the whole bibliography — correct citeproc first-occurrence ordering, documented in `_bibliography_for_all_refs`, but a possible user surprise.
+- No dedicated test for the subset-validation-failure-leaves-PROPOSED branch (needs a deliberately violating stored op to construct).
+- INSERT_TEXT ops are not subset-addressable (block_id=None) — full approve only; documented in code.
+- Skipped proposal paragraphs are discarded with the command (no second round) — README limitation.
+- `useCommand.ts` selection-seeding effect carries two narrow eslint suppressions; future edits to its deps need care.
+- Two-commit approve (save_ir then mark_applied) — pre-existing Plan 4 item, still open.
+- Ops gotchas (dev): `docker compose up -d --build` does not recreate containers on code-only image changes — use `--force-recreate`; one abrupt backend recreate mid-WAL-checkpoint corrupted the dev SQLite (deleted `backend/data/app.db*`, restarted clean).
