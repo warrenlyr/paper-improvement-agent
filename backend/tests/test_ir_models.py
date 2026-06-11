@@ -30,3 +30,14 @@ def test_reference_defaults_are_honest():
     ref = doc.references[0]
     assert ref.parse_status == "parsed"
     assert ref.resolution.status == "pending"
+
+
+def test_status_fields_are_enums_that_serialize_as_strings():
+    from app.ir.models import ParseStatus, ResolutionStatus
+
+    doc = make_document()
+    assert doc.references[0].parse_status is ParseStatus.PARSED
+    assert doc.references[0].resolution.status is ResolutionStatus.PENDING
+    dumped = doc.model_dump(mode="json")
+    assert dumped["references"][0]["parse_status"] == "parsed"
+    assert dumped["references"][0]["resolution"]["status"] == "pending"

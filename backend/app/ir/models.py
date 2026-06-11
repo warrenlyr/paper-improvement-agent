@@ -7,18 +7,41 @@ See docs/SYSTEM_DESIGN.md §2. Two lists, two jobs:
 Position is structural: a CitationNode in a block's ordered inline nodes.
 """
 
+from enum import StrEnum
 from typing import Annotated, Any, Literal, Union
 
 from pydantic import BaseModel, Field
 
 
+class ParseStatus(StrEnum):
+    PARSED = "parsed"
+    UNPARSEABLE = "unparseable"
+
+
+class ResolutionStatus(StrEnum):
+    PENDING = "pending"
+    RESOLVED = "resolved"
+    UNRESOLVED = "unresolved"
+
+
+class ExternalSource(StrEnum):
+    OPENALEX = "openalex"
+    SEMANTIC_SCHOLAR = "semantic_scholar"
+
+
+class BlockKind(StrEnum):
+    PARAGRAPH = "paragraph"
+    CAPTION = "caption"
+    LIST_ITEM = "list_item"
+
+
 class TextRun(BaseModel):
-    kind: Literal["text"] = "text"
+    kind: Literal["text"] = "text"  # Literal, not enum: pydantic discriminated-union tag
     text: str
 
 
 class CitationNode(BaseModel):
-    kind: Literal["citation"] = "citation"
+    kind: Literal["citation"] = "citation"  # Literal, not enum: pydantic discriminated-union tag
     citation_id: str
 
 
@@ -27,7 +50,7 @@ InlineNode = Annotated[Union[TextRun, CitationNode], Field(discriminator="kind")
 
 class Block(BaseModel):
     id: str  # stable, e.g. "sec-3/p-2"
-    kind: Literal["paragraph", "caption", "list_item"] = "paragraph"
+    kind: BlockKind = BlockKind.PARAGRAPH
     content: list[InlineNode]
 
 
@@ -48,8 +71,8 @@ class InTextCitation(BaseModel):
 
 
 class Resolution(BaseModel):
-    status: Literal["pending", "resolved", "unresolved"] = "pending"
-    source: Literal["openalex", "semantic_scholar"] | None = None
+    status: ResolutionStatus = ResolutionStatus.PENDING
+    source: ExternalSource | None = None
     matched_id: str | None = None
     url: str | None = None
     match_confidence: float | None = None
@@ -60,7 +83,7 @@ class Reference(BaseModel):
     raw_string: str  # exactly as parsed from the PDF
     csl: dict[str, Any] = Field(default_factory=dict)  # CSL-JSON (may be partial after parse)
     parse_confidence: float = 0.0
-    parse_status: Literal["parsed", "unparseable"] = "parsed"
+    parse_status: ParseStatus = ParseStatus.PARSED
     resolution: Resolution = Field(default_factory=Resolution)
 
 
