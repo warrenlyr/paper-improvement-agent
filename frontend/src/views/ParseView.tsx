@@ -1,8 +1,12 @@
 import type { PaperVM, ReferenceVM } from '../api/types'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CommandPanel } from './CommandPanel'
 import { ReviewPanel } from './ReviewPanel'
 
 const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
+
+const LINK_CLASS = 'text-primary underline-offset-2 hover:underline'
 
 function WarningText({
   text,
@@ -11,6 +15,7 @@ function WarningText({
   text: string
   refById: Map<string, ReferenceVM>
 }) {
+  // sec-[\w-]+ also matches the synthetic abstract section (sec-abstract/p-0)
   const parts = text.split(/(\bref-\d+\b|\bsec-[\w-]+\/p-\d+\b)/g)
   return (
     <>
@@ -21,16 +26,12 @@ function WarningText({
             ? `${truncate(ref.title, 60)}${ref.year ? ` (${ref.year})` : ''}`
             : part
           return (
-            <a key={i} className="warning-link" href={`#${part}`}>
-              {label}
-            </a>
+            <a key={i} className={LINK_CLASS} href={`#${part}`}>{label}</a>
           )
         }
         if (/^sec-[\w-]+\/p-\d+$/.test(part)) {
           return (
-            <a key={i} className="warning-link" href={`#${part}`}>
-              {part}
-            </a>
+            <a key={i} className={LINK_CLASS} href={`#${part}`}>{part}</a>
           )
         }
         return <span key={i}>{part}</span>
@@ -47,32 +48,34 @@ interface Props {
 
 export function ParseView({ paper, paperId, onApplied }: Props) {
   return (
-    <div className="workspace">
-      <article className="paper-pane">
-        <header>
-          <h1>{paper.title}</h1>
-          <p className="authors">{paper.authors.join(', ')}</p>
+    <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <article className="space-y-8 rounded-xl border bg-background p-6 shadow-sm sm:p-8">
+        <header className="space-y-2">
+          <h1 className="text-2xl font-semibold leading-snug">{paper.title}</h1>
+          <p className="text-sm text-muted-foreground">{paper.authors.join(', ')}</p>
         </header>
 
         {paper.abstract && (
-          <section>
-            <h2>Abstract</h2>
-            <p>{paper.abstract}</p>
+          <section className="space-y-2">
+            <h2 className="text-lg font-semibold">Abstract</h2>
+            <p className="leading-7">{paper.abstract}</p>
           </section>
         )}
 
         {paper.sections.map((section) => (
-          <section key={section.id}>
-            <h2>{section.heading || '(untitled section)'}</h2>
+          <section key={section.id} className="space-y-3">
+            <h2 className="text-lg font-semibold">
+              {section.heading || '(untitled section)'}
+            </h2>
             {section.blocks.map((block) => (
-              <p key={block.id} id={block.id}>
+              <p key={block.id} id={block.id} className="leading-7">
                 {block.runs.map((run, i) =>
                   run.kind === 'text' ? (
                     <span key={i}>{run.text}</span>
                   ) : (
                     <a
                       key={i}
-                      className="citation"
+                      className="font-medium text-primary"
                       href={`#${run.reference_ids?.[0] ?? ''}`}
                       title={run.reference_ids?.join(', ')}
                     >
@@ -85,18 +88,20 @@ export function ParseView({ paper, paperId, onApplied }: Props) {
           </section>
         ))}
 
-        <section>
-          <h2>References ({paper.references.length})</h2>
-          <ul className="references">
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">References ({paper.references.length})</h2>
+          <ul className="space-y-2 text-sm">
             {paper.references.map((ref) => (
               <ReferenceItem key={ref.id} reference={ref} />
             ))}
           </ul>
         </section>
 
-        <section>
-          <h2>Bibliography ({paper.style.toUpperCase()}, cited entries)</h2>
-          <ul className="bibliography">
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">
+            Bibliography ({paper.style.toUpperCase()}, cited entries)
+          </h2>
+          <ul className="space-y-1 text-sm text-muted-foreground">
             {paper.bibliography.map((entry, i) => (
               <li key={i}>{entry}</li>
             ))}
@@ -104,7 +109,7 @@ export function ParseView({ paper, paperId, onApplied }: Props) {
         </section>
       </article>
 
-      <aside className="agent-rail">
+      <aside className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
         <ReportPanel paper={paper} />
         <CommandPanel paperId={paperId} onApplied={onApplied} />
         <ReviewPanel paperId={paperId} />
@@ -115,57 +120,70 @@ export function ParseView({ paper, paperId, onApplied }: Props) {
 
 function ReportPanel({ paper }: { paper: PaperVM }) {
   const r = paper.parse_report
-  const refById = new Map(paper.references.map((r) => [r.id, r]))
+  const refById = new Map(paper.references.map((ref) => [ref.id, ref]))
   return (
-    <section className="report">
-      <h2>Parse report</h2>
-      <p>
-        Overall confidence: <strong>{(r.overall_confidence * 100).toFixed(0)}%</strong>
-        {' · '}unparseable: {r.unparseable_refs.length}
-        {' · '}low-confidence: {r.low_confidence_items.length}
-      </p>
-      {r.suspected_missing.length > 0 && (
-        <details open>
-          <summary>Suspected missed citations ({r.suspected_missing.length})</summary>
-          <ul>
-            {r.suspected_missing.map((s, i) => (
-              <li key={i}><WarningText text={s} refById={refById} /></li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {r.warnings.length > 0 && (
-        <details>
-          <summary>Warnings ({r.warnings.length})</summary>
-          <ul>
-            {r.warnings.map((w, i) => (
-              <li key={i}><WarningText text={w} refById={refById} /></li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </section>
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Parse report</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        <p>
+          Overall confidence: <strong>{(r.overall_confidence * 100).toFixed(0)}%</strong>
+          {' · '}unparseable: {r.unparseable_refs.length}
+          {' · '}low-confidence: {r.low_confidence_items.length}
+        </p>
+        {r.suspected_missing.length > 0 && (
+          <details open>
+            <summary className="cursor-pointer font-medium">
+              Suspected missed citations ({r.suspected_missing.length})
+            </summary>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+              {r.suspected_missing.map((s, i) => (
+                <li key={i}><WarningText text={s} refById={refById} /></li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {r.warnings.length > 0 && (
+          <details>
+            <summary className="cursor-pointer font-medium">
+              Warnings ({r.warnings.length})
+            </summary>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+              {r.warnings.map((w, i) => (
+                <li key={i}><WarningText text={w} refById={refById} /></li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
 function ReferenceItem({ reference }: { reference: ReferenceVM }) {
   const res = reference.resolution
   return (
-    <li id={reference.id}>
-      <span className="ref-text">
+    <li id={reference.id} className="leading-6">
+      <span>
         {reference.title ?? reference.raw_string}
         {reference.year ? ` (${reference.year})` : ''}
       </span>{' '}
-      {reference.parse_status === 'unparseable' && <span className="badge bad">unparseable</span>}
-      {!reference.cited && <span className="badge muted">uncited</span>}
+      {reference.parse_status === 'unparseable' && (
+        <Badge variant="destructive">unparseable</Badge>
+      )}
+      {!reference.cited && <Badge variant="secondary">uncited</Badge>}
       {res.status === 'resolved' && res.url && (
-        <a className="badge ok" href={res.url} target="_blank" rel="noreferrer">
-          {res.source === 'openalex' ? 'OpenAlex' : 'Semantic Scholar'}
-          {typeof res.match_confidence === 'number' && ` ${(res.match_confidence * 100).toFixed(0)}%`}
+        <a href={res.url} target="_blank" rel="noreferrer">
+          <Badge>
+            {res.source === 'openalex' ? 'OpenAlex' : 'Semantic Scholar'}
+            {typeof res.match_confidence === 'number' &&
+              ` ${(res.match_confidence * 100).toFixed(0)}%`}
+          </Badge>
         </a>
       )}
-      {res.status === 'unresolved' && <span className="badge warn">unresolved</span>}
-      {res.status === 'pending' && <span className="badge muted">not resolved yet</span>}
+      {res.status === 'unresolved' && <Badge variant="outline">unresolved</Badge>}
+      {res.status === 'pending' && <Badge variant="secondary">not resolved yet</Badge>}
     </li>
   )
 }

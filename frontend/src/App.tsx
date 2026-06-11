@@ -3,6 +3,10 @@ import { getPaper, uploadPaper } from './api/client'
 import type { PaperResponse } from './api/types'
 import { UploadView } from './views/UploadView'
 import { ParseView } from './views/ParseView'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 
 const POLL_MS = 1500
 
@@ -69,45 +73,56 @@ export default function App() {
   let content
   if (!paperId) {
     content = (
-      <>
+      <div className="mx-auto max-w-xl space-y-4 px-4 py-16">
         <UploadView onUpload={handleUpload} busy={uploading} />
-        {uploadError && <p className="error upload-error">{uploadError}</p>}
-      </>
-    )
-  } else if (!response || response.status === 'parsing' || response.status === 'resolving') {
-    content = (
-      <div className="status-card">
-        {uploadError ? (
-          <>
-            <p className="error">Lost contact with the server: {uploadError}</p>
-            <button onClick={reset}>Start over</button>
-          </>
-        ) : response?.status === 'resolving' ? (
-          <>
-            <p>
-              Resolving references against OpenAlex / Semantic Scholar…
-              {response.progress_total ? (
-                <strong>
-                  {' '}{response.progress_done ?? 0}/{response.progress_total}
-                </strong>
-              ) : null}
-            </p>
-            <progress
-              value={response.progress_done ?? 0}
-              max={response.progress_total || 1}
-            />
-          </>
-        ) : (
-          <p>Parsing PDF with GROBID…</p>
+        {uploadError && (
+          <Alert variant="destructive">
+            <AlertDescription>{uploadError}</AlertDescription>
+          </Alert>
         )}
       </div>
     )
+  } else if (!response || response.status === 'parsing' || response.status === 'resolving') {
+    content = (
+      <Card className="mx-auto mt-16 max-w-xl">
+        <CardContent className="space-y-3">
+          {uploadError ? (
+            <>
+              <p className="text-sm text-destructive">
+                Lost contact with the server: {uploadError}
+              </p>
+              <Button variant="outline" onClick={reset}>Start over</Button>
+            </>
+          ) : response?.status === 'resolving' ? (
+            <>
+              <p className="text-sm">
+                Resolving references against OpenAlex / Semantic Scholar…
+                {response.progress_total ? (
+                  <strong> {response.progress_done ?? 0}/{response.progress_total}</strong>
+                ) : null}
+              </p>
+              <Progress
+                value={
+                  response.progress_total
+                    ? (100 * (response.progress_done ?? 0)) / response.progress_total
+                    : 0
+                }
+              />
+            </>
+          ) : (
+            <p className="text-sm">Parsing PDF with GROBID…</p>
+          )}
+        </CardContent>
+      </Card>
+    )
   } else if (response.status === 'failed') {
     content = (
-      <div className="status-card">
-        <p className="error">Parse failed: {response.error}</p>
-        <button onClick={reset}>Try another PDF</button>
-      </div>
+      <Card className="mx-auto mt-16 max-w-xl">
+        <CardContent className="space-y-3">
+          <p className="text-sm text-destructive">Parse failed: {response.error}</p>
+          <Button variant="outline" onClick={reset}>Try another PDF</Button>
+        </CardContent>
+      </Card>
     )
   } else {
     content = response.paper && (
@@ -116,32 +131,37 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
-      <header className="app-bar">
-        <span className="brand">Paper Improvement Agent</span>
-        {paperId && response?.status === 'ready' && (
-          <div className="app-bar-actions">
-            <label className="style-select">
-              Style{' '}
-              <select value={style} onChange={(e) => setStyle(e.target.value)}>
-                {STYLES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.toUpperCase()}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              className="secondary"
-              onClick={() => window.open(`/api/papers/${paperId}/export?style=${style}`, '_blank')}
-            >
-              Export LaTeX
-            </button>
-            <button className="secondary" onClick={reset}>
-              New paper
-            </button>
-          </div>
-        )}
+    <div className="min-h-screen bg-muted/40 text-foreground">
+      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
+          <span className="font-semibold tracking-tight">Paper Improvement Agent</span>
+          {paperId && response?.status === 'ready' && (
+            <div className="flex items-center gap-2">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                Style
+                <select
+                  className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                  value={style}
+                  onChange={(e) => setStyle(e.target.value)}
+                >
+                  {STYLES.map((s) => (
+                    <option key={s} value={s}>{s.toUpperCase()}</option>
+                  ))}
+                </select>
+              </label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  window.open(`/api/papers/${paperId}/export?style=${style}`, '_blank')
+                }
+              >
+                Export LaTeX
+              </Button>
+              <Button variant="outline" size="sm" onClick={reset}>New paper</Button>
+            </div>
+          )}
+        </div>
       </header>
       <main>{content}</main>
     </div>
