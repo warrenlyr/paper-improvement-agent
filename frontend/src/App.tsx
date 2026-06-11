@@ -57,6 +57,15 @@ export default function App() {
     setResponse(null)
   }
 
+  const refetch = async () => {
+    if (!paperId) return
+    try {
+      setResponse(await getPaper(paperId, style))
+    } catch (err) {
+      setUploadError(String(err))
+    }
+  }
+
   let content
   if (!paperId) {
     content = (
@@ -101,7 +110,9 @@ export default function App() {
       </div>
     )
   } else {
-    content = response.paper && <ParseView paper={response.paper} paperId={paperId} />
+    content = response.paper && (
+      <ParseView paper={response.paper} paperId={paperId} onApplied={refetch} />
+    )
   }
 
   return (

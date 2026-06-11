@@ -116,3 +116,23 @@ export interface ReviewResponse {
   progress_done?: number | null
   progress_total?: number | null
 }
+
+export type CommandStatus = 'running' | 'proposed' | 'applied' | 'rejected' | 'failed'
+
+export interface BlockDiffVM {
+  block_id: string
+  before_text: string
+  after_text: string
+  citations_added: string[]
+  citations_removed: string[]
+}
+
+export interface CommandResponse {
+  id: string
+  status: CommandStatus
+  command: string
+  intent?: string | null
+  error?: string | null
+  diff: BlockDiffVM[]
+  warnings: string[]
+}

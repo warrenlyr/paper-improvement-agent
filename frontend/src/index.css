@@ -56,7 +56,7 @@ main { flex: 1; padding: 1.25rem; max-width: 1280px; width: 100%; margin: 0 auto
   .agent-rail { position: static; }
 }
 
-.paper-pane, .report, .review-panel, .upload-card, .status-card {
+.paper-pane, .report, .review-panel, .command-panel, .upload-card, .status-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -173,3 +173,34 @@ details summary { cursor: pointer; font-weight: 600; margin: 0.5rem 0; }
 .upload-card, .status-card { max-width: 480px; margin: 14vh auto 0; text-align: center; }
 .upload-card input[type='file'] { margin: 1rem 0; width: 100%; }
 .upload-error { max-width: 480px; margin: 0.75rem auto 0; text-align: center; }
+
+/* ---------- Command panel ---------- */
+
+.command-panel textarea {
+  width: 100%;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem;
+  margin: 0.5rem 0;
+  resize: vertical;
+}
+.block-diff { border-top: 1px solid var(--border); padding: 0.5rem 0; }
+.diff-target { margin: 0 0 0.2rem; font-size: 0.8rem; }
+.diff-before {
+  background: #fef2f2;
+  text-decoration: line-through;
+  color: var(--muted);
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  margin: 0.2rem 0;
+}
+.diff-after {
+  background: #f0fdf4;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  margin: 0.2rem 0;
+}
+.proposal-actions { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
+.applied-note { color: var(--ok); font-weight: 600; }
+.command-panel .warnings { padding-left: 1rem; }

@@ -1,4 +1,5 @@
 import type { PaperVM, ReferenceVM } from '../api/types'
+import { CommandPanel } from './CommandPanel'
 import { ReviewPanel } from './ReviewPanel'
 
 const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s)
@@ -41,9 +42,10 @@ function WarningText({
 interface Props {
   paper: PaperVM
   paperId: string
+  onApplied: () => void
 }
 
-export function ParseView({ paper, paperId }: Props) {
+export function ParseView({ paper, paperId, onApplied }: Props) {
   return (
     <div className="workspace">
       <article className="paper-pane">
@@ -104,6 +106,7 @@ export function ParseView({ paper, paperId }: Props) {
 
       <aside className="agent-rail">
         <ReportPanel paper={paper} />
+        <CommandPanel paperId={paperId} onApplied={onApplied} />
         <ReviewPanel paperId={paperId} />
       </aside>
     </div>
