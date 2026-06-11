@@ -54,3 +54,19 @@ def test_writes_to_unknown_paper_raise(tmp_path):
         store.save_ir("ghost", make_document())
     with pytest.raises(KeyError):
         store.set_status("ghost", PaperStatus.READY)
+
+
+def test_set_progress_roundtrip(tmp_path):
+    store = _store(tmp_path)
+    store.create("p1", "f.pdf")
+    store.set_progress("p1", 3, 10)
+    rec = store.get("p1")
+    assert (rec.progress_done, rec.progress_total) == (3, 10)
+
+
+def test_set_progress_unknown_paper_raises(tmp_path):
+    import pytest
+
+    store = _store(tmp_path)
+    with pytest.raises(KeyError):
+        store.set_progress("ghost", 1, 2)

@@ -20,6 +20,8 @@ class PaperRecord(BaseModel):
     filename: str
     status: PaperStatus
     error: str | None = None
+    progress_done: int | None = None
+    progress_total: int | None = None
 
 
 class PaperStore:
@@ -53,13 +55,31 @@ class PaperStore:
         if cursor.rowcount == 0:
             raise KeyError(f"save_ir: no paper with id {paper_id!r}")
 
+    def set_progress(self, paper_id: str, done: int, total: int) -> None:
+        with self._conn:
+            cursor = self._conn.execute(
+                "UPDATE papers SET progress_done = ?, progress_total = ? WHERE id = ?",
+                (done, total, paper_id),
+            )
+        if cursor.rowcount == 0:
+            raise KeyError(f"set_progress: no paper with id {paper_id!r}")
+
     def get(self, paper_id: str) -> PaperRecord | None:
         row = self._conn.execute(
-            "SELECT id, filename, status, error FROM papers WHERE id = ?", (paper_id,)
+            "SELECT id, filename, status, error, progress_done, progress_total"
+            " FROM papers WHERE id = ?",
+            (paper_id,),
         ).fetchone()
         if row is None:
             return None
-        return PaperRecord(id=row[0], filename=row[1], status=row[2], error=row[3])
+        return PaperRecord(
+            id=row[0],
+            filename=row[1],
+            status=row[2],
+            error=row[3],
+            progress_done=row[4],
+            progress_total=row[5],
+        )
 
     def load_ir(self, paper_id: str) -> Document | None:
         row = self._conn.execute(

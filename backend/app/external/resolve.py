@@ -7,7 +7,9 @@ the matched external id. Unresolved is surfaced with its best score, not
 hidden (DESIGN_DECISIONS §1.5, §7.5).
 """
 
+import asyncio
 from difflib import SequenceMatcher
+from typing import Callable
 
 from app.external.models import Work
 from app.ir.models import Document, Reference, ResolutionStatus
@@ -16,6 +18,7 @@ from app.store.work_cache import WorkCache
 
 RESOLVE_THRESHOLD = 0.7
 DOI_CONFIDENCE = 0.95
+MAX_CONCURRENT_RESOLVES = 8
 
 
 def _norm(text: str) -> str:
@@ -48,16 +51,32 @@ def match_confidence(ref_csl: dict, work: Work) -> float:
 
 
 async def resolve_references(
-    doc: Document, openalex, s2, work_cache: WorkCache, resolution_cache: ResolutionCache
+    doc: Document,
+    openalex,
+    s2,
+    work_cache: WorkCache,
+    resolution_cache: ResolutionCache,
+    progress_cb: Callable[[int, int], None] | None = None,
 ) -> None:
-    for ref in doc.references:
+    total = len(doc.references)
+    done = 0
+    sem = asyncio.Semaphore(MAX_CONCURRENT_RESOLVES)
+
+    async def worker(ref: Reference) -> None:
+        nonlocal done
         if ref.parse_status != "parsed":
             ref.resolution.status = ResolutionStatus.UNRESOLVED
-            continue
-        try:
-            await _resolve_one(ref, openalex, s2, work_cache, resolution_cache)
-        except Exception:  # noqa: BLE001 — one bad ref must not abort the rest
-            ref.resolution.status = ResolutionStatus.UNRESOLVED
+        else:
+            try:
+                async with sem:
+                    await _resolve_one(ref, openalex, s2, work_cache, resolution_cache)
+            except Exception:  # noqa: BLE001 — one bad ref must not abort the rest
+                ref.resolution.status = ResolutionStatus.UNRESOLVED
+        done += 1
+        if progress_cb is not None:
+            progress_cb(done, total)
+
+    await asyncio.gather(*(worker(ref) for ref in doc.references))
 
 
 async def _resolve_one(

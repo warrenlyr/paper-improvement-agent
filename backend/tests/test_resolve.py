@@ -170,6 +170,19 @@ async def test_second_resolve_uses_cached_decision_no_search(tmp_path):
     assert openalex2.search_calls == []  # served entirely from cache
 
 
+async def test_resolve_reports_progress_and_completes_all(tmp_path):
+    doc = make_document()
+    doc.references = [make_reference(f"ref-{i}", title=f"Work {i}") for i in range(5)]
+    seen = []
+    await resolve_references(
+        doc, FakeClient(), FakeClient(), *_caches(tmp_path),
+        progress_cb=lambda done, total: seen.append((done, total)),
+    )
+    assert seen[-1] == (5, 5)
+    assert len(seen) == 5
+    assert all(r.resolution.status != "pending" for r in doc.references)
+
+
 async def test_negative_decision_is_cached(tmp_path):
     work_cache, resolution_cache = _caches(tmp_path)
     wrong = make_work(title="Completely Different Subject", authors=["Nobody"], year=1971)

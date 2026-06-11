@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS papers (
     status     TEXT NOT NULL,
     error      TEXT,
     ir         TEXT,
+    progress_done  INTEGER,
+    progress_total INTEGER,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS work_cache (
@@ -31,6 +33,13 @@ CREATE TABLE IF NOT EXISTS resolution_cache (
 """
 
 
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, decl: str) -> None:
+    """Tiny forward-only migration: dev DBs predate newly added columns."""
+    cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
+
 def connect(db_path: str) -> sqlite3.Connection:
     path = pathlib.Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -40,4 +49,6 @@ def connect(db_path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(path, check_same_thread=False)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
+    _ensure_column(conn, "papers", "progress_done", "INTEGER")
+    _ensure_column(conn, "papers", "progress_total", "INTEGER")
     return conn

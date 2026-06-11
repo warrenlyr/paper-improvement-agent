@@ -28,6 +28,8 @@ class PaperResponse(BaseModel):
     filename: str
     status: PaperStatus
     error: str | None = None
+    progress_done: int | None = None
+    progress_total: int | None = None
     paper: PaperVM | None = None
 
 
@@ -65,6 +67,8 @@ async def get_paper(paper_id: str, request: Request, style: str = "ieee") -> Pap
         filename=record.filename,
         status=record.status,
         error=record.error,
+        progress_done=record.progress_done,
+        progress_total=record.progress_total,
         paper=paper,
     )
 
@@ -80,7 +84,11 @@ async def process_paper(paper_id: str, pdf_bytes: bytes, filename: str, state) -
         )
         papers.save_ir(paper_id, doc)
         papers.set_status(paper_id, PaperStatus.RESOLVING)
-        await resolve_references(doc, state.openalex, state.s2, state.work_cache, state.resolution_cache)
+        papers.set_progress(paper_id, 0, len(doc.references))
+        await resolve_references(
+            doc, state.openalex, state.s2, state.work_cache, state.resolution_cache,
+            progress_cb=lambda done, total: papers.set_progress(paper_id, done, total),
+        )
         resolved = sum(1 for r in doc.references if r.resolution.status == "resolved")
         logger.info("resolve done paper=%s resolved=%d/%d", paper_id, resolved, len(doc.references))
         papers.save_ir(paper_id, doc)
