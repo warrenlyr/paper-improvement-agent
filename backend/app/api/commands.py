@@ -26,6 +26,10 @@ class CommandRequest(BaseModel):
     command: str
 
 
+class ApproveRequest(BaseModel):
+    block_ids: list[str] | None = None  # None/omitted = apply every proposed block
+
+
 class CommandResponse(BaseModel):
     id: str
     status: CommandStatus
@@ -34,12 +38,14 @@ class CommandResponse(BaseModel):
     error: str | None = None
     diff: list[dict] = []
     warnings: list[str] = []
+    applied_block_ids: list[str] | None = None
 
 
 def _to_response(rec: CommandRecord) -> CommandResponse:
     return CommandResponse(
         id=rec.id, status=rec.status, command=rec.command, intent=rec.intent,
         error=rec.error, diff=rec.diff, warnings=rec.warnings,
+        applied_block_ids=rec.applied_block_ids,
     )
 
 
@@ -76,25 +82,43 @@ async def get_command(paper_id: str, request: Request) -> CommandResponse:
 
 
 @router.post("/{command_id}/approve", response_model=CommandResponse)
-async def approve_command(paper_id: str, command_id: str, request: Request) -> CommandResponse:
+async def approve_command(
+    paper_id: str, command_id: str, request: Request, body: ApproveRequest | None = None
+) -> CommandResponse:
     state = request.app.state
     rec = state.commands.get(command_id)
     if rec is None or rec.paper_id != paper_id:
         raise HTTPException(status_code=404, detail="unknown command id")
     if rec.status != CommandStatus.PROPOSED:
         raise HTTPException(status_code=409, detail=f"command is {rec.status}, not proposed")
+    ops = rec.ops
+    subset_requested = body is not None and body.block_ids is not None
+    if subset_requested:
+        wanted = set(body.block_ids)
+        if not wanted:
+            raise HTTPException(status_code=400, detail="block_ids is empty — nothing selected")
+        unknown = sorted(wanted - {op.block_id for op in rec.ops if op.block_id is not None})
+        if unknown:
+            raise HTTPException(status_code=400, detail=f"unknown block ids: {unknown}")
+        # INSERT_TEXT ops (block_id=None) are not subset-addressable — full approve only.
+        ops = [op for op in rec.ops if op.block_id in wanted]
     doc = state.papers.load_ir(paper_id)
-    after = apply_ops(doc, rec.ops)
-    violations = validate_change(doc, after, rec.ops)
+    after = apply_ops(doc, ops)
+    violations = validate_change(doc, after, ops)
     if violations:
-        state.commands.set_status(command_id, CommandStatus.FAILED,
-                                  error="; ".join(violations))
+        if not subset_requested:
+            # whole proposal invalid against current IR — nothing left to try
+            state.commands.set_status(command_id, CommandStatus.FAILED,
+                                      error="; ".join(violations))
+        # subset failure leaves the command PROPOSED so another subset / full
+        # approve can still be tried.
         raise HTTPException(status_code=409, detail={"violations": violations})
     # two commits (save IR, flip status); combined-tx is a prod hardening item
     state.papers.save_ir(paper_id, after)
-    state.commands.set_status(command_id, CommandStatus.APPLIED)
-    logger.info("command applied paper=%s command=%s ops=%d", paper_id, command_id,
-                len(rec.ops))
+    state.commands.mark_applied(command_id,
+                                [op.block_id for op in ops if op.block_id is not None])
+    logger.info("command applied paper=%s command=%s ops=%d/%d", paper_id, command_id,
+                len(ops), len(rec.ops))
     return _to_response(state.commands.get(command_id))
 
 

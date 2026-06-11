@@ -36,3 +36,18 @@ def test_status_transitions_and_get(tmp_path):
     import pytest
     with pytest.raises(KeyError):
         store.set_status("nope", CommandStatus.APPLIED)
+
+
+def test_mark_applied_records_block_subset(tmp_path):
+    store = make_store(tmp_path)
+    store.create("c1", "p1", "shorten it")
+    ops = [EditOp(type=EditOpType.REWRITE_BLOCK, block_id="sec-1/p-2")]
+    store.save_proposal("c1", intent="shorten", ops=ops,
+                        diff=[{"block_id": "sec-1/p-2"}], warnings=[])
+    store.mark_applied("c1", ["sec-1/p-2"])
+    rec = store.get("c1")
+    assert rec.status == CommandStatus.APPLIED
+    assert rec.applied_block_ids == ["sec-1/p-2"]
+    # proposal payload stays readable alongside the applied subset
+    assert rec.ops[0].block_id == "sec-1/p-2"
+    assert rec.diff == [{"block_id": "sec-1/p-2"}]

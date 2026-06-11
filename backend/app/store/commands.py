@@ -27,6 +27,7 @@ class CommandRecord(BaseModel):
     ops: list[EditOp] = Field(default_factory=list)
     diff: list[dict] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+    applied_block_ids: list[str] | None = None
 
 
 class CommandStore:
@@ -71,6 +72,15 @@ class CommandStore:
         if cursor.rowcount == 0:
             raise KeyError(f"set_status: no command with id {command_id!r}")
 
+    def mark_applied(self, command_id: str, applied_block_ids: list[str]) -> None:
+        with self._conn:
+            cursor = self._conn.execute(
+                "UPDATE commands SET status = ?, applied_block_ids = ? WHERE id = ?",
+                (CommandStatus.APPLIED, json.dumps(applied_block_ids), command_id),
+            )
+        if cursor.rowcount == 0:
+            raise KeyError(f"mark_applied: no command with id {command_id!r}")
+
     def get(self, command_id: str) -> CommandRecord | None:
         row = self._conn.execute(
             f"SELECT {_COLS} FROM commands WHERE id = ?", (command_id,)
@@ -85,7 +95,7 @@ class CommandStore:
         return _to_record(row)
 
 
-_COLS = "id, paper_id, command, intent, status, error, ops, diff, warnings"
+_COLS = "id, paper_id, command, intent, status, error, ops, diff, warnings, applied_block_ids"
 
 
 def _to_record(row) -> CommandRecord | None:
@@ -97,4 +107,5 @@ def _to_record(row) -> CommandRecord | None:
         ops=[EditOp.model_validate(o) for o in json.loads(row[6] or "[]")],
         diff=json.loads(row[7] or "[]"),
         warnings=json.loads(row[8] or "[]"),
+        applied_block_ids=json.loads(row[9]) if row[9] else None,
     )

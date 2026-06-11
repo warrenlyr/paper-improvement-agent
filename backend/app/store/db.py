@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS commands (
     ops        TEXT,
     diff       TEXT,
     warnings   TEXT,
+    applied_block_ids TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS claim_verification_cache (
@@ -82,4 +83,5 @@ def connect(db_path: str) -> sqlite3.Connection:
     conn.executescript(SCHEMA)
     _ensure_column(conn, "papers", "progress_done", "INTEGER")
     _ensure_column(conn, "papers", "progress_total", "INTEGER")
+    _ensure_column(conn, "commands", "applied_block_ids", "TEXT")
     return conn
