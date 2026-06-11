@@ -114,9 +114,30 @@ async def test_scope_limits_to_named_section():
     doc = make_doc()
     doc.sections[0].heading = "Introduction"
     steps = steps_for(
-        IntentClassification(intent="shorten", section_heading="Conclusion"),
+        IntentClassification(intent="shorten", scope="section", section_heading="Conclusion"),
         drafts=[],
     )
     proposal = await run_command(doc, "shorten the conclusion", steps=steps,
                                  openalex=FakeSearch([]), s2=FakeSearch([]))
     assert proposal.ops == [] and any("conclusion" in w.lower() for w in proposal.warnings)
+
+
+async def test_unknown_scope_edits_nothing():
+    """A targeting miss must never silently widen to the whole paper."""
+    doc = make_doc()
+    steps = steps_for(IntentClassification(intent="rewrite", scope="unknown"))
+    proposal = await run_command(doc, "update the abstract", steps=steps,
+                                 openalex=FakeSearch([]), s2=FakeSearch([]))
+    assert proposal.ops == []
+    assert any("nothing was changed" in w.lower() for w in proposal.warnings)
+
+
+async def test_section_scope_with_null_heading_edits_nothing():
+    """LLM emits scope=section but forgets section_heading — must not widen to whole paper."""
+    doc = make_doc()
+    steps = steps_for(IntentClassification(intent="rewrite", scope="section",
+                                           section_heading=None))
+    proposal = await run_command(doc, "rewrite it", steps=steps,
+                                 openalex=FakeSearch([]), s2=FakeSearch([]))
+    assert proposal.ops == []
+    assert proposal.warnings

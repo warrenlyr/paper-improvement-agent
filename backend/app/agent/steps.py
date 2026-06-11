@@ -108,9 +108,14 @@ to one fixed pipeline. Intents:
 - shorten: the user wants existing prose shorter/tightened
 - add_citations: the user wants supporting citations added to existing claims
 - rewrite: any other prose-editing instruction (rephrase, clarify, expand, fix tone)
-If the command names a section, set section_heading to the EXACT heading from the provided
-list (copy it verbatim); otherwise null. For rewrite, put the user's instruction in
-'instruction'. You only classify — you never execute anything."""
+Scope:
+- scope="section" with section_heading set to the EXACT heading copied verbatim from the
+  provided list, when the command targets one part of the paper that matches a heading.
+- scope="whole_paper" ONLY when the command clearly addresses the entire paper.
+- scope="unknown" when the command targets a specific part you cannot match to any provided
+  heading. NEVER guess a heading and NEVER widen an unmatched target to the whole paper.
+For rewrite, put the user's instruction in 'instruction'. You only classify — you never
+execute anything."""
 
 REWRITE_SYSTEM = """You rewrite one paragraph of a research paper per the instruction.
 Citation markers appear as [[cit-N]] tokens. Rules:

@@ -76,12 +76,36 @@ async def run_command(
     classification = await steps.classify_intent(
         command, [s.heading for s in doc.sections]
     )
-    sections = _scope_sections(doc, classification.section_heading)
+    if classification.scope == "unknown":
+        # Honest no-op: a targeting miss must never become a whole-paper edit.
+        return CommandProposal(
+            intent=classification.intent,
+            warnings=[
+                "Couldn't match the command to a part of this paper — nothing was "
+                "changed. Try naming a section heading exactly as it appears."
+            ],
+        )
+    heading = (
+        classification.section_heading if classification.scope == "section" else None
+    )
+    if classification.scope == "section" and not heading:
+        # LLM said "section" but named none — same honest no-op as unknown.
+        return CommandProposal(
+            intent=classification.intent,
+            warnings=[
+                "Couldn't determine which section to target — nothing was changed. "
+                "Try naming a section heading exactly as it appears."
+            ],
+        )
+    # whole_paper: any spurious section_heading is intentionally ignored.
+    sections = _scope_sections(doc, heading)
     if not sections:
         return CommandProposal(
             intent=classification.intent,
             warnings=[
                 f"No section matching {classification.section_heading!r} — nothing changed."
+                if heading
+                else "The document has no sections — nothing changed."
             ],
         )
     if classification.intent in ("shorten", "rewrite"):

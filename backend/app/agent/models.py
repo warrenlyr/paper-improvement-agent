@@ -75,7 +75,12 @@ AnchorFateMap = dict[str, Literal["kept", "removed"]]
 
 class IntentClassification(BaseModel):
     intent: Literal["shorten", "add_citations", "rewrite"]
-    section_heading: str | None = None  # None = whole paper
+    # whole_paper: command addresses the entire paper.
+    # section: command names a part that matched a heading (section_heading set).
+    # unknown: command names a part that matched NO heading — caller must warn,
+    #          never widen to the whole paper.
+    scope: Literal["whole_paper", "section", "unknown"] = "whole_paper"
+    section_heading: str | None = None  # meaningful only when scope == "section"
     instruction: str = ""               # normalized instruction for rewrite intent
 
 
