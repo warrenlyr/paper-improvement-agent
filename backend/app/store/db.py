@@ -40,6 +40,18 @@ CREATE TABLE IF NOT EXISTS reviews (
     progress_total INTEGER,
     created_at     TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS commands (
+    id         TEXT PRIMARY KEY,
+    paper_id   TEXT NOT NULL,
+    command    TEXT NOT NULL,
+    intent     TEXT,
+    status     TEXT NOT NULL,
+    error      TEXT,
+    ops        TEXT,
+    diff       TEXT,
+    warnings   TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS claim_verification_cache (
     claim_fingerprint TEXT NOT NULL,
     external_id       TEXT NOT NULL,
