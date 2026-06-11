@@ -41,86 +41,71 @@ function WarningText({
 interface Props {
   paper: PaperVM
   paperId: string
-  style: string
-  onStyleChange: (style: string) => void
-  onReset: () => void
 }
 
-const STYLES = ['ieee', 'apa', 'vancouver']
-
-export function ParseView({ paper, paperId, style, onStyleChange, onReset }: Props) {
+export function ParseView({ paper, paperId }: Props) {
   return (
-    <div className="parse-view">
-      <header>
-        <h1>{paper.title}</h1>
-        <p className="authors">{paper.authors.join(', ')}</p>
-        <div className="toolbar">
-          <label>
-            Citation style:{' '}
-            <select value={style} onChange={(e) => onStyleChange(e.target.value)}>
-              {STYLES.map((s) => (
-                <option key={s} value={s}>
-                  {s.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button onClick={onReset}>Upload another</button>
-        </div>
-      </header>
+    <div className="workspace">
+      <article className="paper-pane">
+        <header>
+          <h1>{paper.title}</h1>
+          <p className="authors">{paper.authors.join(', ')}</p>
+        </header>
 
-      <ReportPanel paper={paper} />
+        {paper.abstract && (
+          <section>
+            <h2>Abstract</h2>
+            <p>{paper.abstract}</p>
+          </section>
+        )}
 
-      <ReviewPanel paperId={paperId} />
+        {paper.sections.map((section) => (
+          <section key={section.id}>
+            <h2>{section.heading || '(untitled section)'}</h2>
+            {section.blocks.map((block) => (
+              <p key={block.id} id={block.id}>
+                {block.runs.map((run, i) =>
+                  run.kind === 'text' ? (
+                    <span key={i}>{run.text}</span>
+                  ) : (
+                    <a
+                      key={i}
+                      className="citation"
+                      href={`#${run.reference_ids?.[0] ?? ''}`}
+                      title={run.reference_ids?.join(', ')}
+                    >
+                      {run.label}
+                    </a>
+                  ),
+                )}
+              </p>
+            ))}
+          </section>
+        ))}
 
-      {paper.abstract && (
         <section>
-          <h2>Abstract</h2>
-          <p>{paper.abstract}</p>
+          <h2>References ({paper.references.length})</h2>
+          <ul className="references">
+            {paper.references.map((ref) => (
+              <ReferenceItem key={ref.id} reference={ref} />
+            ))}
+          </ul>
         </section>
-      )}
 
-      {paper.sections.map((section) => (
-        <section key={section.id}>
-          <h2>{section.heading || '(untitled section)'}</h2>
-          {section.blocks.map((block) => (
-            <p key={block.id} id={block.id}>
-              {block.runs.map((run, i) =>
-                run.kind === 'text' ? (
-                  <span key={i}>{run.text}</span>
-                ) : (
-                  <a
-                    key={i}
-                    className="citation"
-                    href={`#${run.reference_ids?.[0] ?? ''}`}
-                    title={run.reference_ids?.join(', ')}
-                  >
-                    {run.label}
-                  </a>
-                ),
-              )}
-            </p>
-          ))}
+        <section>
+          <h2>Bibliography ({paper.style.toUpperCase()}, cited entries)</h2>
+          <ul className="bibliography">
+            {paper.bibliography.map((entry, i) => (
+              <li key={i}>{entry}</li>
+            ))}
+          </ul>
         </section>
-      ))}
+      </article>
 
-      <section>
-        <h2>References ({paper.references.length})</h2>
-        <ul className="references">
-          {paper.references.map((ref) => (
-            <ReferenceItem key={ref.id} reference={ref} />
-          ))}
-        </ul>
-      </section>
-
-      <section>
-        <h2>Bibliography ({paper.style.toUpperCase()}, cited entries)</h2>
-        <ul className="bibliography">
-          {paper.bibliography.map((entry, i) => (
-            <li key={i}>{entry}</li>
-          ))}
-        </ul>
-      </section>
+      <aside className="agent-rail">
+        <ReportPanel paper={paper} />
+        <ReviewPanel paperId={paperId} />
+      </aside>
     </div>
   )
 }
@@ -129,7 +114,7 @@ function ReportPanel({ paper }: { paper: PaperVM }) {
   const r = paper.parse_report
   const refById = new Map(paper.references.map((r) => [r.id, r]))
   return (
-    <aside className="report">
+    <section className="report">
       <h2>Parse report</h2>
       <p>
         Overall confidence: <strong>{(r.overall_confidence * 100).toFixed(0)}%</strong>
@@ -156,7 +141,7 @@ function ReportPanel({ paper }: { paper: PaperVM }) {
           </ul>
         </details>
       )}
-    </aside>
+    </section>
   )
 }
 

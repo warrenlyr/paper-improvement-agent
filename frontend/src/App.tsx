@@ -6,6 +6,8 @@ import { ParseView } from './views/ParseView'
 
 const POLL_MS = 1500
 
+const STYLES = ['ieee', 'apa', 'vancouver']
+
 export default function App() {
   const [paperId, setPaperId] = useState<string | null>(null)
   const [style, setStyle] = useState('ieee')
@@ -50,69 +52,81 @@ export default function App() {
     }
   }
 
-  if (!paperId) {
-    return (
-      <main>
-        <UploadView onUpload={handleUpload} busy={uploading} />
-        {uploadError && <p className="error">{uploadError}</p>}
-      </main>
-    )
+  const reset = () => {
+    setPaperId(null)
+    setResponse(null)
   }
 
-  if (!response || response.status === 'parsing' || response.status === 'resolving') {
-    return (
-      <main>
+  let content
+  if (!paperId) {
+    content = (
+      <>
+        <UploadView onUpload={handleUpload} busy={uploading} />
+        {uploadError && <p className="error upload-error">{uploadError}</p>}
+      </>
+    )
+  } else if (!response || response.status === 'parsing' || response.status === 'resolving') {
+    content = (
+      <div className="status-card">
         {uploadError ? (
           <>
             <p className="error">Lost contact with the server: {uploadError}</p>
-            <button onClick={() => setPaperId(null)}>Start over</button>
+            <button onClick={reset}>Start over</button>
+          </>
+        ) : response?.status === 'resolving' ? (
+          <>
+            <p>
+              Resolving references against OpenAlex / Semantic Scholar…
+              {response.progress_total ? (
+                <strong>
+                  {' '}{response.progress_done ?? 0}/{response.progress_total}
+                </strong>
+              ) : null}
+            </p>
+            <progress
+              value={response.progress_done ?? 0}
+              max={response.progress_total || 1}
+            />
           </>
         ) : (
-          <div className="status">
-            {response?.status === 'resolving' ? (
-              <>
-                <p>
-                  Resolving references against OpenAlex / Semantic Scholar…
-                  {response.progress_total ? (
-                    <strong>
-                      {' '}{response.progress_done ?? 0}/{response.progress_total}
-                    </strong>
-                  ) : null}
-                </p>
-                <progress
-                  value={response.progress_done ?? 0}
-                  max={response.progress_total || 1}
-                />
-              </>
-            ) : (
-              <p>Parsing PDF with GROBID…</p>
-            )}
-          </div>
+          <p>Parsing PDF with GROBID…</p>
         )}
-      </main>
+      </div>
     )
-  }
-
-  if (response.status === 'failed') {
-    return (
-      <main>
+  } else if (response.status === 'failed') {
+    content = (
+      <div className="status-card">
         <p className="error">Parse failed: {response.error}</p>
-        <button onClick={() => setPaperId(null)}>Try another PDF</button>
-      </main>
+        <button onClick={reset}>Try another PDF</button>
+      </div>
     )
+  } else {
+    content = response.paper && <ParseView paper={response.paper} paperId={paperId} />
   }
 
   return (
-    <main>
-      {response.paper && (
-        <ParseView
-          paper={response.paper}
-          paperId={paperId}
-          style={style}
-          onStyleChange={setStyle}
-          onReset={() => setPaperId(null)}
-        />
-      )}
-    </main>
+    <div className="app-shell">
+      <header className="app-bar">
+        <span className="brand">Paper Improvement Agent</span>
+        {paperId && response?.status === 'ready' && (
+          <div className="app-bar-actions">
+            <label className="style-select">
+              Style{' '}
+              <select value={style} onChange={(e) => setStyle(e.target.value)}>
+                {STYLES.map((s) => (
+                  <option key={s} value={s}>
+                    {s.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="secondary" onClick={reset}>
+              New paper
+            </button>
+          </div>
+        )}
+      </header>
+      <main>{content}</main>
+    </div>
   )
 }

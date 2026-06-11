@@ -10,9 +10,12 @@ export function UploadView({ onUpload, busy }: Props) {
   const [fileName, setFileName] = useState<string | null>(null)
 
   return (
-    <div className="upload-view">
-      <h1>Paper Improvement Agent</h1>
-      <p>Upload a research paper PDF to parse its structure and citations.</p>
+    <div className="upload-card">
+      <h1>Improve your paper</h1>
+      <p className="hint">
+        Upload a research paper PDF to parse its structure, resolve its citations, and run an
+        AI peer review of its claims.
+      </p>
       <input
         ref={inputRef}
         type="file"
