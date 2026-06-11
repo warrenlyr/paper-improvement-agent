@@ -6,6 +6,7 @@ from app.external.openalex import OpenAlexClient
 from app.external.semantic_scholar import SemanticScholarClient
 from app.store.db import connect
 from app.store.papers import PaperStore
+from app.store.resolution_cache import ResolutionCache
 from app.store.work_cache import WorkCache
 
 
@@ -19,6 +20,7 @@ def create_app(
     app.state.settings = settings
     app.state.papers = PaperStore(conn)
     app.state.work_cache = WorkCache(conn)
+    app.state.resolution_cache = ResolutionCache(conn)
     app.state.openalex = openalex or OpenAlexClient(settings.openalex_api_key)
     app.state.s2 = s2 or SemanticScholarClient(settings.semantic_scholar_api_key)
 

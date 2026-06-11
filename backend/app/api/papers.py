@@ -66,7 +66,7 @@ async def process_paper(paper_id: str, pdf_bytes: bytes, filename: str, state) -
         doc = await parse_pdf(pdf_bytes, filename, state.settings)
         papers.save_ir(paper_id, doc)
         papers.set_status(paper_id, PaperStatus.RESOLVING)
-        await resolve_references(doc, state.openalex, state.s2, state.work_cache)
+        await resolve_references(doc, state.openalex, state.s2, state.work_cache, state.resolution_cache)
         papers.save_ir(paper_id, doc)
         papers.set_status(paper_id, PaperStatus.READY)
     except GrobidError as exc:

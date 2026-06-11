@@ -22,6 +22,12 @@ CREATE TABLE IF NOT EXISTS work_cache (
     work       TEXT NOT NULL,
     fetched_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS resolution_cache (
+    fingerprint      TEXT PRIMARY KEY,
+    external_id      TEXT,
+    match_confidence REAL,
+    checked_at       TEXT DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 
