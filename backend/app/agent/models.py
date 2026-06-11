@@ -6,6 +6,7 @@ message. `uncertain` verdicts surface as weak_support findings.
 """
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -67,3 +68,17 @@ class ReviewStats(BaseModel):
 class ReviewResult(BaseModel):
     findings: list[Finding] = Field(default_factory=list)
     stats: ReviewStats = Field(default_factory=ReviewStats)
+
+
+AnchorFateMap = dict[str, Literal["kept", "removed"]]
+
+
+class IntentClassification(BaseModel):
+    intent: Literal["shorten", "add_citations", "rewrite"]
+    section_heading: str | None = None  # None = whole paper
+    instruction: str = ""               # normalized instruction for rewrite intent
+
+
+class RewriteDraft(BaseModel):
+    new_text: str
+    anchor_map: AnchorFateMap = Field(default_factory=dict)

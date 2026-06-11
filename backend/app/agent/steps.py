@@ -9,7 +9,14 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Awaitable, Callable
 
-from app.agent.models import Claim, ClaimExtraction, RelevanceAssessment, VerificationResult
+from app.agent.models import (
+    Claim,
+    ClaimExtraction,
+    IntentClassification,
+    RelevanceAssessment,
+    RewriteDraft,
+    VerificationResult,
+)
 from app.external.models import Work
 
 ABSTRACT_CHARS = 2000  # bound prompt size; abstracts beyond this add little signal
@@ -93,4 +100,66 @@ def claude_steps(claude) -> ReviewSteps:
         extract_claims=partial(extract_claims, claude),
         assess_relevance=partial(assess_relevance, claude),
         verify_claim=partial(verify_claim, claude),
+    )
+
+
+CLASSIFY_SYSTEM = """You route a user's natural-language command about their research paper
+to one fixed pipeline. Intents:
+- shorten: the user wants existing prose shorter/tightened
+- add_citations: the user wants supporting citations added to existing claims
+- rewrite: any other prose-editing instruction (rephrase, clarify, expand, fix tone)
+If the command names a section, set section_heading to the EXACT heading from the provided
+list (copy it verbatim); otherwise null. For rewrite, put the user's instruction in
+'instruction'. You only classify — you never execute anything."""
+
+REWRITE_SYSTEM = """You rewrite one paragraph of a research paper per the instruction.
+Citation markers appear as [[cit-N]] tokens. Rules:
+- Keep every [[cit-N]] token VERBATIM in your rewritten text, attached to the claim it
+  supports, unless the instruction forces removing that claim entirely.
+- anchor_map must list EVERY token from the input: "kept" if it appears in new_text,
+  "removed" only if you removed the claim it supported.
+- Never invent new citation tokens. Never alter token spelling.
+- Keep the author's voice; change only what the instruction requires."""
+
+
+async def classify_intent(
+    claude, command: str, section_headings: list[str]
+) -> IntentClassification:
+    headings = "\n".join(f"- {h}" for h in section_headings if h)
+    user = f"Command: {command}\n\nSection headings:\n{headings}"
+    return await claude.complete_json(
+        system=CLASSIFY_SYSTEM, user=user, output_model=IntentClassification
+    )
+
+
+async def draft_rewrite(
+    claude, block_text: str, instruction: str, citation_ids: list[str]
+) -> RewriteDraft:
+    user = (
+        f"Instruction: {instruction}\n\n"
+        f"Citation tokens present: {', '.join(f'[[{c}]]' for c in citation_ids) or '(none)'}\n\n"
+        f"Paragraph:\n{block_text}"
+    )
+    return await claude.complete_json(
+        system=REWRITE_SYSTEM, user=user, output_model=RewriteDraft
+    )
+
+
+@dataclass
+class CommandSteps:
+    """LLM steps for the command pipelines — injected, fakeable."""
+
+    classify_intent: Callable[..., Awaitable[IntentClassification]]
+    draft_rewrite: Callable[..., Awaitable[RewriteDraft]]
+    # reuse the review steps for add_citations claim work
+    extract_claims: Callable[..., Awaitable[list[Claim]]]
+    assess_relevance: Callable[..., Awaitable[RelevanceAssessment]]
+
+
+def command_steps(claude) -> CommandSteps:
+    return CommandSteps(
+        classify_intent=partial(classify_intent, claude),
+        draft_rewrite=partial(draft_rewrite, claude),
+        extract_claims=partial(extract_claims, claude),
+        assess_relevance=partial(assess_relevance, claude),
     )
