@@ -2562,3 +2562,25 @@ git commit -m "docs: README — review stage, key requirements, limitations"
 - Spec coverage: 5.1 (steps; `classify_intent`/drafting explicitly deferred to Plan 4 where the router needs them) ✓ 5.2 (pipeline w/ injection + ClaimVerificationCache) ✓ 5.3 (async job + polling) ✓ 5.4 (UI with real source URL + method tag) ✓ chores: style 400 ✓ logging ✓ parallel resolve + progress ✓ redesign ✓.
 - Type consistency: `ReviewSteps` (Task 6) is what Task 9 injects and Task 10 builds via `claude_steps`; `Finding.source: Work | None` matches the `WorkVM` TS mirror; `ReviewStatus` strings match the TS union.
 - Known trade-offs (carry to tech-debt register, do not fix now): findings list ordering is nondeterministic under concurrency (grouped in UI, so invisible); claim extraction is sequential per section (bounded by section count, fine); `confidence` on Finding is unused until a scorer exists.
+
+---
+
+## Outcome (2026-06-11)
+
+All 13 tasks landed on `main` (750a970 … 54f3b7a). Backend suite: **128 passed**; frontend builds clean.
+
+**Live e2e (attention.pdf, GROBID + real keys):**
+- Upload → ready in 34s cold; **9s on re-upload** (WorkCache + ResolutionCache hits — the cache architecture working as designed).
+- Resolve progress visible while resolving (`39/40` ticks in the API + UI bar).
+- Peer review: **115 claims** extracted across 24 sections, completed in 278s with live per-claim progress (0→115). Result: 134 findings (44 missing_work, 34 uncited_claim, 30 unverifiable, 21 weak_support, 5 unsupported), 1 supported. Every sourced finding carries a real URL + honest `method` tag; sourceless findings say so explicitly.
+- Dev gotcha hit during verification: a stale uvicorn (old code) was still bound to :8000 — symptoms were "missing progress fields." Restart the backend after pulling new code.
+
+## Tech-debt register (carry into Plan 4 or later)
+
+1. **Claim extraction is sequential per section** — ~127s of "Extracting claims…" with (0,0) progress on a 24-section paper before per-claim progress starts. Parallelize extraction with bounded gather and/or count sections as progress units.
+2. **Uncited-claim path has no cache** — re-running review re-pays search + assess_relevance for every uncited claim; only cited-claim verdicts cache (ClaimVerificationCache). A (claim_fingerprint → assessment) cache would make re-reviews fast.
+3. **`stats.supported` counts per (claim, ref) verification**, not per claim — a 2-ref claim can add 2. Misleading only if surfaced as "claims supported".
+4. **Findings order is nondeterministic** under the concurrent fan-out (UI groups by type, so invisible today).
+5. **Cached-verdict findings may carry `source: null`** if the Work vanished from WorkCache across runs while the verdict survived — message wording then implies an abstract was read. Only possible with mismatched/deleted dev DBs.
+6. **Finding volume is high** (134 on attention.pdf; verify verdicts are strict). Consider severity sorting/caps or a "top issues" view.
+7. Review POST allows concurrent re-POST (second row wins `latest`) — by design, but no UI guard against double-click beyond `busy`.
