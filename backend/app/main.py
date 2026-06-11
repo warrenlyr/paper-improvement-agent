@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.agent.claude import ClaudeClient
 from app.api.commands import router as commands_router
+from app.api.export import router as export_router
 from app.api.papers import router as papers_router
 from app.api.review import router as review_router
 from app.config import Settings
@@ -51,6 +52,7 @@ def create_app(
     app.include_router(papers_router)
     app.include_router(review_router)
     app.include_router(commands_router)
+    app.include_router(export_router)
     return app
 
 

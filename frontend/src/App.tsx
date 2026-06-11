@@ -131,6 +131,12 @@ export default function App() {
                 ))}
               </select>
             </label>
+            <button
+              className="secondary"
+              onClick={() => window.open(`/api/papers/${paperId}/export?style=${style}`, '_blank')}
+            >
+              Export LaTeX
+            </button>
             <button className="secondary" onClick={reset}>
               New paper
             </button>
