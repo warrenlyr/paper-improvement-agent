@@ -13,3 +13,4 @@ class Settings(BaseSettings):
     openalex_api_key: str = ""
     semantic_scholar_api_key: str = ""
     grobid_url: str = "http://localhost:8070"
+    db_path: str = "data/app.db"
